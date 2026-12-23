@@ -13,7 +13,7 @@
 
 ## 步骤
 1. 点上面的 **Deploy to Cloudflare**，登录 Cloudflare、连接 GitHub，一路默认点 Deploy。
-2. 部署成功后点上方标签 **Domains**，把 Production 那一行最右边的开关打开（默认是关的），再点右上角蓝色 **Visit**，打开 `https://fish-ncm.<你的子域>.workers.dev`，先设一个管理密码。
+2. 部署成功后点上方标签 **Domains**，打开 Production 那一行的网址 `https://fish-ncm.<你的子域>.workers.dev`（部署时已自动开启；万一显示 nothing here yet，把那行最右边的开关打开），先设一个管理密码。
 3. 用小号的网易云 App 扫页面上的二维码登录。
 4. 填 AI 地址 / 密钥 / 模型和人设，打开「自动回复」，保存。
 5. 复制页面给的 MCP 链接，填进小手机的「远程 MCP」。
