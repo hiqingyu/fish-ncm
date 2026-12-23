@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TA 的网易云</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#fafafa;color:#2b2b2b;font:15px/1.8 -apple-system,"PingFang SC","Noto Serif SC",serif;-webkit-font-smoothing:antialiased}
+.w{max-width:520px;margin:0 auto;padding:48px 22px 80px}
+.k{font-size:11px;letter-spacing:.32em;color:#9a9a9a}
+h1{font-weight:400;font-size:24px;letter-spacing:.06em;margin:10px 0 24px}
+.card{background:#fff;border:1px solid #eee;border-radius:22px;padding:20px;margin:16px 0;animation:in .5s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card h3{font-weight:500;font-size:15px;letter-spacing:.05em;margin-bottom:10px}
+label{display:block;font-size:12px;color:#999;margin:12px 0 4px;letter-spacing:.06em}
+input,textarea{width:100%;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;transition:border .2s}
+input:focus,textarea:focus{border-color:#bbb}
+textarea{min-height:120px;resize:vertical}
+button{border:0;background:#1f1f1f;color:#fff;border-radius:999px;padding:11px 20px;font:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;margin-top:14px;transition:transform .2s,opacity .2s}
+button:active{transform:scale(.97)}
+button.g{background:#f1f1f1;color:#555}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:#999;font-size:13px}
+.qr{width:200px;height:200px;margin:14px auto 4px;display:block;image-rendering:pixelated;border-radius:14px}
+.link{word-break:break-all;background:#f6f6f6;border-radius:12px;padding:12px;font-size:13px;color:#444;margin-top:8px}
+.sw{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.tg{width:48px;height:28px;border-radius:99px;background:#ddd;position:relative;cursor:pointer;transition:background .25s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tg.on{background:#2b2b2b}.tg.on::after{transform:translateX(20px)}
+.toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#2b2b2b;color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+.hide{display:none}
+</style></head><body><div class="w">
+<div class="k">FISH · NCM</div>
+<h1>TA 的网易云</h1>
+<div id="app"></div>
+</div><div class="toast" id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s), app = $("#app");
+let PW = localStorage.getItem("fncm_pw") || "", S = {}, qrT = 0;
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); };
+const post = async (p, b) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json", "x-pw": PW }, body: JSON.stringify(b || {}) }); return r.json(); };
+const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function boot() {
+  const i = await post("/api/info");
+  if (!i.hasPw) return setPw();
+  if (!PW) return login();
+  const s = await post("/api/state");
+  if (!s.ok) { PW = ""; localStorage.removeItem("fncm_pw"); return login("密码不对"); }
+  S = s; main();
+}
+function setPw() {
+  app.innerHTML = `<div class="card"><h3>先设一个管理密码</h3><p class="muted">以后打开这一页要用它。忘了的话只能删掉重新部署。</p><label>管理密码</label><input id="p" type="password"><button id="b">设置</button></div>`;
+  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }); if (!r.ok) return toast(r.msg); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };
+}
+function login(m) {
+  app.innerHTML = `<div class="card"><h3>输入管理密码</h3>${m ? `<p class="muted">${m}</p>` : ""}<input id="p" type="password"><button id="b">进入</button></div>`;
+  $("#b").onclick = () => { PW = $("#p").value; localStorage.setItem("fncm_pw", PW); boot(); };
+}
+function main() {
+  app.innerHTML = `
+  <div class="card"><h3>一 · 小号</h3>
+    <p class="muted" id="acc">${S.login ? "已登录：" + esc(S.nick) + "（uid " + esc(S.uid) + "）" : "还没登录。用给 TA 的网易云小号扫码。"}</p>
+    <img id="qr" class="qr hide"><p class="muted hide" id="qm" style="text-align:center"></p>
+    <div class="row"><button id="scan">${S.login ? "换一个小号" : "扫码登录"}</button>${S.login ? '<button class="g" id="out">退出小号</button>' : ""}</div>
+  </div>
+  <div class="card"><h3>二 · AI 和人设</h3>
+    <p class="muted">和你小手机里填的一样。</p>
+    <label>API 地址（到 /v1 为止）</label><input id="base" placeholder="https://xxx.com/v1" value="${esc(S.ai.base)}">
+    <label>密钥</label><input id="key" type="password" placeholder="${S.ai.hasKey ? "已保存，不改就留空" : "sk-..."}">
+    <label>模型</label><input id="model" placeholder="gpt-4o-mini" value="${esc(S.ai.model)}">
+    <label>TA 的人设</label><textarea id="persona" placeholder="从小手机里把角色人设复制过来">${esc(S.persona)}</textarea>
+    <label>你自己的网易云 uid（可不填，一起听时会自动认出你）</label><input id="me" inputmode="numeric" value="${esc(S.me)}">
+    <div class="sw"><span>自动回复（房间 + 私信）</span><div class="tg ${S.on ? "on" : ""}" id="on"></div></div>
+    <button id="save">保存</button>
+  </div>
+  <div class="card"><h3>三 · MCP 链接</h3>
+    ${S.mcp ? `<p class="muted">填到小手机的「远程 MCP」里。它等于钥匙，别发给别人。</p><div class="link" id="ml">${esc(S.mcp)}</div><div class="row"><button id="copy">复制</button><button class="g" id="nl">换一个新链接</button></div>` : `<p class="muted">登录小号并保存后，这里会出现链接。</p>`}
+  </div>
+  <div class="card"><h3>四 · 开始</h3><p class="muted">在网易云里邀请小号「一起听」，TA 会自己进房陪你聊；不在房间时私信 TA 也会回。服务器每分钟醒一次，回复一般要十几秒到一分钟。</p></div>`;
+  $("#on").onclick = (e) => e.currentTarget.classList.toggle("on");
+  $("#save").onclick = async () => { const r = await post("/api/save", { base: $("#base").value, key: $("#key").value, model: $("#model").value, persona: $("#persona").value, me: $("#me").value, on: $("#on").classList.contains("on") }); if (!r.ok) return toast(r.msg || "没保存上"); S = r; toast("已保存"); main(); };
+  $("#scan").onclick = scan;
+  $("#out") && ($("#out").onclick = async () => { if (!confirm("退出小号？自动回复会停。")) return; S = await post("/api/logout"); main(); });
+  $("#copy") && ($("#copy").onclick = async () => { try { await navigator.clipboard.writeText(S.mcp); toast("已复制"); } catch (e) { const t = document.createRange(); t.selectNodeContents($("#ml")); getSelection().removeAllRanges(); getSelection().addRange(t); toast("长按复制"); } });
+  $("#nl") && ($("#nl").onclick = async () => { if (!confirm("旧链接会失效，小手机里要换成新的。继续？")) return; S = await post("/api/newlink"); main(); });
+}
+async function scan() {
+  clearInterval(qrT);
+  const q = await post("/api/qr"); if (!q.ok) return toast("二维码生成失败");
+  const img = $("#qr"), m = $("#qm"); img.src = q.img; img.classList.remove("hide"); m.classList.remove("hide");
+  m.textContent = "用小号的网易云 App 扫一扫（可截图后从相册选），然后确认登录";
+  let n = 0;
+  qrT = setInterval(async () => {
+    if (++n > 60) { clearInterval(qrT); m.textContent = "二维码过期了，再点一次"; return; }
+    const r = await post("/api/qrcheck", { key: q.key });
+    if (r.code === 802) m.textContent = "已扫码" + (r.nick ? "（" + r.nick + "）" : "") + "，在手机上点确认";
+    if (r.code === 800) { clearInterval(qrT); m.textContent = "二维码过期了，再点一次"; }
+    if (r.code === 803) { clearInterval(qrT); S = r; toast("登录好了"); main(); }
+    if (r.ok === false) { clearInterval(qrT); m.textContent = r.msg; }
+  }, 2500);
+}
+boot();
+</script></body></html>
