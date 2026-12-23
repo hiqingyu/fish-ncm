@@ -27,3 +27,15 @@
 
 ## 开发
 源码在 `src/`，`dist/worker.js` 是打包好的文件（`esbuild src/index.js --bundle --format=esm --platform=neutral --loader:.html=text --outfile=dist/worker.js`）。
+
+## 致谢与出处
+
+这个项目站在下面几个开源项目的肩膀上，感谢作者们：
+
+- [wuxiandudang-hash/ncm-listen-together](https://github.com/wuxiandudang-hash/ncm-listen-together)（MIT）：「让 AI 小号进网易云一起听房间」的整体思路和流程（找邀请 → 接受进房 → 心跳 → 读歌），本项目参考它的做法重新实现。
+- [BB0813/netease-listen-together-mcp](https://github.com/BB0813/netease-listen-together-mcp)（MIT）：一起听房间里发聊天气泡（`/api/middle/im/chatroom/send`）和取云信令牌（`/api/middle/im/token/get`）这两个接口来自它；把一起听做成 MCP 工具的想法也受它启发。
+- [NeteaseCloudMusicApi](https://www.npmjs.com/package/NeteaseCloudMusicApi)（4.32.0，MIT，原作者 Binaryify）：`src/client.ts` 里的接口地址和 weapi / eapi 加密方式按它移植。
+- [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（MIT）：扫码登录时调用的是它的一个公开部署实例。
+- 网易云信 Web SDK（`src/NIM_Web_SDK.js`，@yxim/nim-web-sdk）：用来连接一起听房间的聊天室。
+
+本项目只是个人兴趣作品，与网易云音乐官方无关。请只用自己的账号，注意平台规则和风控。
