@@ -24486,13 +24486,15 @@ async function session(c, env, deadline) {
     };
     const like2 = (a, b) => {
       const A = big(a), B = big(b);
-      if (!A.size || !B.size) return a === b;
+      if (Math.min(A.size, B.size) < 4) return String(a).replace(/[\s，。！？!?~～…、,.]/g, "") === String(b).replace(/[\s，。！？!?~～…、,.]/g, "");
       let n = 0;
       A.forEach((x) => B.has(x) && n++);
-      return n / Math.min(A.size, B.size) > 0.6;
+      return n / Math.min(A.size, B.size) > 0.75;
     };
     const said = (st.sent || []).concat(hist.filter((x) => x.who === "ta").map((x) => x.text));
+    const all0 = parts.slice();
     parts = parts.filter((t) => !said.some((o) => like2(t, o)));
+    !parts.length && all0.length && (kind === "dm" || kind === "room") && (parts = [all0[all0.length - 1]]);
     parts = parts.filter((t, i) => !parts.slice(0, i).some((o) => like2(t, o)));
     if (!parts.length) {
       sw && await sw;
@@ -24603,7 +24605,7 @@ async function session(c, env, deadline) {
             (L || []).forEach((m) => {
               if (m.type !== "text" || !m.text || isMe(m) || (m.time || 0) <= (st.ansT || 0)) return;
               if (!c.ai || !c.ai.key) return;
-              if (Date.now() > deadline - 25e3) return;
+              if (Date.now() > deadline - 18e3) return;
               q.length || (qBack = st.ansT || 0);
               st.ansT = m.time;
               songQ = 0;

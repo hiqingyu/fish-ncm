@@ -208,9 +208,11 @@ export async function session(c, env, deadline) {
     while (parts.length > NN) { const k = parts.length - 2; parts.splice(k, 2, parts[k] + "，" + parts[k + 1]); }
     // 说过的话不再说：和最近 30 条里任何一句太像就跳过
     const big = (t) => { const x = String(t).replace(/[\s，。！？!?~～…、,.]/g, ""), o = new Set(); for (let i = 0; i < x.length - 1; i++) o.add(x.slice(i, i + 2)); return o; };
-    const like2 = (a, b) => { const A = big(a), B = big(b); if (!A.size || !B.size) return a === b; let n = 0; A.forEach((x) => B.has(x) && n++); return n / Math.min(A.size, B.size) > 0.6; };
+    const like2 = (a, b) => { const A = big(a), B = big(b); if (Math.min(A.size, B.size) < 4) return String(a).replace(/[\s，。！？!?~～…、,.]/g, "") === String(b).replace(/[\s，。！？!?~～…、,.]/g, ""); let n = 0; A.forEach((x) => B.has(x) && n++); return n / Math.min(A.size, B.size) > 0.75; };
     const said = (st.sent || []).concat(hist.filter((x) => x.who === "ta").map((x) => x.text));
+    const all0 = parts.slice();
     parts = parts.filter((t) => !said.some((o) => like2(t, o)));
+    !parts.length && all0.length && (kind === "dm" || kind === "room") && (parts = [all0[all0.length - 1]]); // 她说话了就一定回一句
     parts = parts.filter((t, i) => !parts.slice(0, i).some((o) => like2(t, o))); // 同一批里两句太像也只留一句
     if (!parts.length) { sw && await sw; return true; }
     (kind === "song" || kind === "idle") && (st.lastSay = Date.now());
@@ -264,7 +266,7 @@ export async function session(c, env, deadline) {
             (L || []).forEach((m) => {
               if (m.type !== "text" || !m.text || isMe(m) || (m.time || 0) <= (st.ansT || 0)) return;
               if (!c.ai || !c.ai.key) return;
-              if (Date.now() > deadline - 25e3) return; // 太晚了留给下一班，免得回到一半被截断
+              if (Date.now() > deadline - 18e3) return; // 太晚了留给下一班，免得回到一半被截断
               q.length || (qBack = st.ansT || 0);
               st.ansT = m.time; songQ = 0; save(); hist.push({ who: "u", text: m.text, t: m.time, live: 1 }); q.push(m.text);
               clearTimeout(qT); qT = setTimeout(() => { const t = q.splice(0).join("\n"), back = qBack; t && queue(async () => { if (!(await say("room", t))) st.ansT = Math.min(st.ansT, back), save(); }); }, 1200);
