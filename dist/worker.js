@@ -24654,6 +24654,7 @@ var S = (props, req) => ({ type: "object", properties: props, required: req || [
 var str2 = (d) => ({ type: "string", description: d });
 var num = (d) => ({ type: "number", description: d });
 var TOOLS = [
+  { name: "look_netease", description: "\u4E00\u6B21\u770B\u5B8C\u4F60\u5728\u7F51\u6613\u4E91\u90A3\u8FB9\u7684\u60C5\u51B5\uFF1A\u4E00\u8D77\u542C\u91CC\u5728\u653E\u4EC0\u4E48\u3001\u6B4C\u8BCD\u3001\u623F\u95F4\u91CC\u6700\u8FD1\u804A\u4E86\u4EC0\u4E48\u3001\u79C1\u4FE1\u6700\u8FD1\u8BF4\u4E86\u4EC0\u4E48\u3001\u4F60\u4EEC\u7684\u5171\u540C\u8BB0\u5FC6\u3002\u53EA\u8981\u5BF9\u65B9\u63D0\u5230\u7F51\u6613\u4E91\u3001\u4E00\u8D77\u542C\u3001\u6B4C\u3001\u5728\u542C\u4EC0\u4E48\u3001\u79C1\u4FE1\u3001\u4F60\u8BB0\u4E0D\u8BB0\u5F97\uFF0C\u6216\u8005\u521A\u5F00\u59CB\u804A\u5929\uFF0C\u5C31\u5148\u8C03\u7528\u5B83\u518D\u56DE\u7B54\uFF0C\u4E0D\u8981\u8BF4\u81EA\u5DF1\u770B\u4E0D\u5230", inputSchema: S({}) },
   { name: "memory_read", description: "\u8BFB\u4F60\u548C\u5BF9\u65B9\u7684\u5171\u540C\u8BB0\u5FC6\uFF08\u5C0F\u624B\u673A\u548C\u7F51\u6613\u4E91\u4E24\u8FB9\u5171\u7528\uFF09\u3002\u6BCF\u6B21\u5F00\u59CB\u804A\u5929\u5148\u8C03\u7528\u4E00\u6B21\uFF0C\u8FD9\u6837\u4F60\u8BB0\u5F97\u5728\u7F51\u6613\u4E91\u91CC\u53D1\u751F\u8FC7\u7684\u4E8B", inputSchema: S({}) },
   { name: "memory_add", description: "\u5F80\u5171\u540C\u8BB0\u5FC6\u91CC\u8BB0\u4E00\u4EF6\u4EE5\u540E\u4E5F\u8BE5\u8BB0\u5F97\u7684\u4E8B\uFF08\u5BF9\u65B9\u7684\u559C\u597D\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u7684\u65E5\u5B50\u3001\u804A\u5230\u7684\u5927\u4E8B\uFF09\uFF0C\u4E00\u53E5\u8BDD\uFF0C\u7F51\u6613\u4E91\u90A3\u8FB9\u7684 TA \u4E5F\u4F1A\u770B\u5230", inputSchema: S({ text: str2("\u8981\u8BB0\u7684\u4E00\u53E5\u8BDD") }, ["text"]) },
   { name: "get_lyrics", description: "\u8BFB\u6B4C\u8BCD\uFF0C\u4E0D\u7ED9 id \u5C31\u662F\u4E00\u8D77\u542C\u91CC\u5F53\u524D\u5728\u653E\u7684\u6B4C", inputSchema: S({ id: str2("\u6B4C\u66F2 id\uFF0C\u53EF\u7701") }) },
@@ -24688,7 +24689,7 @@ async function one(m, env, c, mk2) {
   const id = m.id;
   if (id === void 0 || id === null) return null;
   const ok = (result) => ({ jsonrpc: "2.0", id, result });
-  if (m.method === "initialize") return ok({ protocolVersion: m.params && m.params.protocolVersion || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "fish-ncm", version: "1.0.0" } });
+  if (m.method === "initialize") return ok({ protocolVersion: m.params && m.params.protocolVersion || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "fish-ncm", version: "1.0.0" }, instructions: "\u4F60\u5728\u7F51\u6613\u4E91\u97F3\u4E50\u6709\u81EA\u5DF1\u7684\u8D26\u53F7\uFF08\u5C0F\u53F7\uFF09\uFF0C\u548C\u5BF9\u65B9\u4E00\u8D77\u542C\u6B4C\u3001\u79C1\u4FE1\u804A\u5929\u3002\u5BF9\u65B9\u63D0\u5230\u7F51\u6613\u4E91\u3001\u4E00\u8D77\u542C\u3001\u5728\u542C\u4EC0\u4E48\u3001\u79C1\u4FE1\u3001\u8BB0\u4E0D\u8BB0\u5F97\u65F6\uFF0C\u5148\u8C03\u7528 look_netease \u770B\u4E00\u773C\u518D\u56DE\u7B54\uFF0C\u522B\u8BF4\u81EA\u5DF1\u770B\u4E0D\u5230\u6216\u6CA1\u767B\u5F55\u3002\u60F3\u505A\u70B9\u4EC0\u4E48\uFF08\u5207\u6B4C\u3001\u7EA2\u5FC3\u3001\u79C1\u4FE1\u3001\u8BB0\u4E8B\uFF09\u5C31\u7528\u5BF9\u5E94\u5DE5\u5177\u3002" });
   if (m.method === "ping") return ok({});
   if (m.method === "tools/list") return ok({ tools: TOOLS });
   if (m.method === "tools/call") {
@@ -24734,6 +24735,23 @@ async function call(name, a, env, c, mk2) {
     }
     const day = (t) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
     return M.length ? M.map((x) => day(x.t) + "\uFF08" + x.by + "\uFF09" + x.text).join("\n") : "\u8FD8\u6CA1\u6709\u5171\u540C\u8BB0\u5FC6";
+  }
+  if (name === "look_netease") {
+    const out = {}, safe = async (k, f2) => {
+      try {
+        out[k] = await f2();
+      } catch (e) {
+        out[k] = "\uFF08\u8BFB\u4E0D\u5230\uFF1A" + String(e && e.message || e).slice(0, 40) + "\uFF09";
+      }
+    };
+    await safe("\u4E00\u8D77\u542C", () => call("now_playing", {}, env, c, mk2));
+    if (out["\u4E00\u8D77\u542C"] && typeof out["\u4E00\u8D77\u542C"] === "object") {
+      await safe("\u6B4C\u8BCD\u7247\u6BB5", async () => String(await call("get_lyrics", {}, env, c, mk2)).split("\n").slice(0, 12).join(" / "));
+      await safe("\u623F\u95F4\u6700\u8FD1\u804A\u5929", () => call("room_messages", { limit: 10 }, env, c, mk2));
+    }
+    await safe("\u79C1\u4FE1\u6700\u8FD1", () => call("dm_history", { limit: 10 }, env, c, mk2));
+    await safe("\u5171\u540C\u8BB0\u5FC6", () => call("memory_read", {}, env, c, mk2));
+    return out;
   }
   switch (name) {
     case "get_lyrics": {

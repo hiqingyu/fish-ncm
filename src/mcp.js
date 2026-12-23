@@ -4,6 +4,7 @@ const APP = "3a6a3e48f6854dfa4e4464f3bdaec3b4";
 const S = (props, req) => ({ type: "object", properties: props, required: req || [] });
 const str = (d) => ({ type: "string", description: d }), num = (d) => ({ type: "number", description: d });
 const TOOLS = [
+  { name: "look_netease", description: "一次看完你在网易云那边的情况：一起听里在放什么、歌词、房间里最近聊了什么、私信最近说了什么、你们的共同记忆。只要对方提到网易云、一起听、歌、在听什么、私信、你记不记得，或者刚开始聊天，就先调用它再回答，不要说自己看不到", inputSchema: S({}) },
   { name: "memory_read", description: "读你和对方的共同记忆（小手机和网易云两边共用）。每次开始聊天先调用一次，这样你记得在网易云里发生过的事", inputSchema: S({}) },
   { name: "memory_add", description: "往共同记忆里记一件以后也该记得的事（对方的喜好、约定、重要的日子、聊到的大事），一句话，网易云那边的 TA 也会看到", inputSchema: S({ text: str("要记的一句话") }, ["text"]) },
   { name: "get_lyrics", description: "读歌词，不给 id 就是一起听里当前在放的歌", inputSchema: S({ id: str("歌曲 id，可省") }) },
@@ -36,7 +37,7 @@ async function one(m, env, c, mk) {
   const id = m.id;
   if (id === undefined || id === null) return null; // 通知
   const ok = (result) => ({ jsonrpc: "2.0", id, result });
-  if (m.method === "initialize") return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "fish-ncm", version: "1.0.0" } });
+  if (m.method === "initialize") return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "fish-ncm", version: "1.0.0" }, instructions: "你在网易云音乐有自己的账号（小号），和对方一起听歌、私信聊天。对方提到网易云、一起听、在听什么、私信、记不记得时，先调用 look_netease 看一眼再回答，别说自己看不到或没登录。想做点什么（切歌、红心、私信、记事）就用对应工具。" });
   if (m.method === "ping") return ok({});
   if (m.method === "tools/list") return ok({ tools: TOOLS });
   if (m.method === "tools/call") {
@@ -62,6 +63,14 @@ async function call(name, a, env, c, mk) {
     if (name === "memory_add") { const t = String(a.text || "").trim().slice(0, 200); if (!t) return "内容是空的"; M.push({ t: Date.now(), by: "小手机", text: t }); M = M.slice(-60); await env.KV.put("mem", JSON.stringify(M)); return "记好了"; }
     const day = (t) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
     return M.length ? M.map((x) => day(x.t) + "（" + x.by + "）" + x.text).join("\n") : "还没有共同记忆";
+  }
+  if (name === "look_netease") {
+    const out = {}, safe = async (k, f) => { try { out[k] = await f(); } catch (e) { out[k] = "（读不到：" + String((e && e.message) || e).slice(0, 40) + "）"; } };
+    await safe("一起听", () => call("now_playing", {}, env, c, mk));
+    if (out["一起听"] && typeof out["一起听"] === "object") { await safe("歌词片段", async () => String(await call("get_lyrics", {}, env, c, mk)).split("\n").slice(0, 12).join(" / ")); await safe("房间最近聊天", () => call("room_messages", { limit: 10 }, env, c, mk)); }
+    await safe("私信最近", () => call("dm_history", { limit: 10 }, env, c, mk));
+    await safe("共同记忆", () => call("memory_read", {}, env, c, mk));
+    return out;
   }
   switch (name) {
     case "get_lyrics": {
