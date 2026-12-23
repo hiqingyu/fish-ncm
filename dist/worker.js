@@ -24333,7 +24333,7 @@ async function session0(c, env, deadline) {
   }
   async function songName(id) {
     const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0];
-    so && op("weblog", { logs: JSON.stringify([{ action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {
+    so && await op("weblog", { logs: JSON.stringify([{ action: "startplay", json: { id: Number(id), type: "song", content: "", mainsite: "1" } }, { action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {
     });
     return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : "";
   }

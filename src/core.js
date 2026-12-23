@@ -73,7 +73,7 @@ async function session0(c, env, deadline) {
     st.solo = { t: Date.now(), name: so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name }; await save();
     await songName(so.id); // songName 里会上报听歌
   }
-  async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && op("weblog", { logs: JSON.stringify([{ action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {}); /* 记进 TA 的听歌排行 */ return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
+  async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && await op("weblog", { logs: JSON.stringify([{ action: "startplay", json: { id: Number(id), type: "song", content: "", mainsite: "1" } }, { action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {}); /* 记进 TA 的听歌排行 */ return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
   async function dm() {
     if (!c.me || !c.ai || !c.ai.key) return;
     // 私信里的卡片（歌、歌单、专辑、动态、图片、视频、通用卡片）也转成文字给 TA 看
