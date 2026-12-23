@@ -24836,7 +24836,112 @@ async function call(name, a, env, c, mk2) {
 }
 
 // src/page.html
-var page_default = '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n<title>TA \u7684\u7F51\u6613\u4E91</title>\n<style>\n*{box-sizing:border-box;margin:0;padding:0}\nbody{background:#fafafa;color:#2b2b2b;font:15px/1.8 -apple-system,"PingFang SC","Noto Serif SC",serif;-webkit-font-smoothing:antialiased}\n.w{max-width:520px;margin:0 auto;padding:48px 22px 80px}\n.k{font-size:11px;letter-spacing:.32em;color:#9a9a9a}\nh1{font-weight:400;font-size:24px;letter-spacing:.06em;margin:10px 0 24px}\n.card{background:#fff;border:1px solid #eee;border-radius:22px;padding:20px;margin:16px 0;animation:in .5s ease both}\n@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}\n.card h3{font-weight:500;font-size:15px;letter-spacing:.05em;margin-bottom:10px}\nlabel{display:block;font-size:12px;color:#999;margin:12px 0 4px;letter-spacing:.06em}\ninput,textarea{width:100%;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;transition:border .2s}\ninput:focus,textarea:focus{border-color:#bbb}\ntextarea{min-height:120px;resize:vertical}\nbutton{border:0;background:#1f1f1f;color:#fff;border-radius:999px;padding:11px 20px;font:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;margin-top:14px;transition:transform .2s,opacity .2s}\nbutton:active{transform:scale(.97)}\nbutton.g{background:#f1f1f1;color:#555}\n.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}\n.muted{color:#999;font-size:13px}\n.qr{width:200px;height:200px;margin:14px auto 4px;display:block;image-rendering:pixelated;border-radius:14px}\n.link{word-break:break-all;background:#f6f6f6;border-radius:12px;padding:12px;font-size:13px;color:#444;margin-top:8px}\n.sw{display:flex;align-items:center;justify-content:space-between;margin-top:14px}\n.tg{width:48px;height:28px;border-radius:99px;background:#ddd;position:relative;cursor:pointer;transition:background .25s}\n.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 1px 3px rgba(0,0,0,.2)}\n.tg.on{background:#2b2b2b}.tg.on::after{transform:translateX(20px)}\n.toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#2b2b2b;color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}\n.toast.on{opacity:1}\n.hide{display:none}\n</style></head><body><div class="w">\n<div class="k">FISH \xB7 NCM</div>\n<h1>TA \u7684\u7F51\u6613\u4E91</h1>\n<div id="app"></div>\n</div><div class="toast" id="toast"></div>\n<script>\nconst $ = (s) => document.querySelector(s), app = $("#app");\nlet PW = localStorage.getItem("fncm_pw") || "", S = {}, qrT = 0;\nconst toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); };\nconst post = async (p, b) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json", "x-pw": PW }, body: JSON.stringify(b || {}) }); return r.json(); };\nconst esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", \'"\': "&quot;" }[c]));\nasync function boot() {\n  const i = await post("/api/info");\n  if (!i.hasPw) return setPw();\n  if (!PW) return login();\n  const s = await post("/api/state");\n  if (!s.ok) { PW = ""; localStorage.removeItem("fncm_pw"); return login("\u5BC6\u7801\u4E0D\u5BF9"); }\n  S = s; main();\n}\nfunction setPw() {\n  app.innerHTML = `<div class="card"><h3>\u5148\u8BBE\u4E00\u4E2A\u7BA1\u7406\u5BC6\u7801</h3><p class="muted">\u4EE5\u540E\u6253\u5F00\u8FD9\u4E00\u9875\u8981\u7528\u5B83\u3002\u5FD8\u4E86\u7684\u8BDD\u53EA\u80FD\u5220\u6389\u91CD\u65B0\u90E8\u7F72\u3002</p><label>\u7BA1\u7406\u5BC6\u7801</label><input id="p" type="password"><button id="b">\u8BBE\u7F6E</button></div>`;\n  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }); if (!r.ok) return toast(r.msg); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };\n}\nfunction login(m) {\n  app.innerHTML = `<div class="card"><h3>\u8F93\u5165\u7BA1\u7406\u5BC6\u7801</h3>${m ? `<p class="muted">${m}</p>` : ""}<input id="p" type="password"><button id="b">\u8FDB\u5165</button></div>`;\n  $("#b").onclick = () => { PW = $("#p").value; localStorage.setItem("fncm_pw", PW); boot(); };\n}\nfunction main() {\n  app.innerHTML = `\n  <div class="card"><h3>\u4E00 \xB7 \u5C0F\u53F7</h3>\n    <p class="muted" id="acc">${S.login ? "\u5DF2\u767B\u5F55\uFF1A" + esc(S.nick) + "\uFF08uid " + esc(S.uid) + "\uFF09" : "\u8FD8\u6CA1\u767B\u5F55\u3002\u7528\u7ED9 TA \u7684\u7F51\u6613\u4E91\u5C0F\u53F7\u626B\u7801\u3002"}</p>\n    <img id="qr" class="qr hide"><p class="muted hide" id="qm" style="text-align:center"></p>\n    <div class="row"><button id="scan">${S.login ? "\u6362\u4E00\u4E2A\u5C0F\u53F7" : "\u626B\u7801\u767B\u5F55"}</button>${S.login ? \'<button class="g" id="out">\u9000\u51FA\u5C0F\u53F7</button>\' : ""}</div>\n  </div>\n  <div class="card"><h3>\u4E8C \xB7 AI \u548C\u4EBA\u8BBE</h3>\n    <p class="muted">\u548C\u4F60\u5C0F\u624B\u673A\u91CC\u586B\u7684\u4E00\u6837\u3002</p>\n    <label>API \u5730\u5740\uFF08\u5230 /v1 \u4E3A\u6B62\uFF09</label><input id="base" placeholder="https://xxx.com/v1" value="${esc(S.ai.base)}">\n    <label>\u5BC6\u94A5</label><input id="key" type="password" placeholder="${S.ai.hasKey ? "\u5DF2\u4FDD\u5B58\uFF0C\u4E0D\u6539\u5C31\u7559\u7A7A" : "sk-..."}">\n    <label>\u6A21\u578B</label><input id="model" placeholder="gpt-4o-mini" value="${esc(S.ai.model)}">\n    <label>TA \u7684\u4EBA\u8BBE</label><textarea id="persona" placeholder="\u4ECE\u5C0F\u624B\u673A\u91CC\u628A\u89D2\u8272\u4EBA\u8BBE\u590D\u5236\u8FC7\u6765">${esc(S.persona)}</textarea>\n    <label>\u4F60\u81EA\u5DF1\u7684\u7F51\u6613\u4E91 uid\uFF08\u53EF\u4E0D\u586B\uFF0C\u4E00\u8D77\u542C\u65F6\u4F1A\u81EA\u52A8\u8BA4\u51FA\u4F60\uFF09</label><input id="me" inputmode="numeric" value="${esc(S.me)}">\n    <div class="sw"><span>\u81EA\u52A8\u56DE\u590D\uFF08\u623F\u95F4 + \u79C1\u4FE1\uFF09</span><div class="tg ${S.on ? "on" : ""}" id="on"></div></div>\n    <button id="save">\u4FDD\u5B58</button>\n  </div>\n  <div class="card"><h3>\u4E09 \xB7 MCP \u94FE\u63A5</h3>\n    ${S.mcp ? `<p class="muted">\u586B\u5230\u5C0F\u624B\u673A\u7684\u300C\u8FDC\u7A0B MCP\u300D\u91CC\u3002\u5B83\u7B49\u4E8E\u94A5\u5319\uFF0C\u522B\u53D1\u7ED9\u522B\u4EBA\u3002</p><div class="link" id="ml">${esc(S.mcp)}</div><div class="row"><button id="copy">\u590D\u5236</button><button class="g" id="nl">\u6362\u4E00\u4E2A\u65B0\u94FE\u63A5</button></div>` : `<p class="muted">\u767B\u5F55\u5C0F\u53F7\u5E76\u4FDD\u5B58\u540E\uFF0C\u8FD9\u91CC\u4F1A\u51FA\u73B0\u94FE\u63A5\u3002</p>`}\n  </div>\n  <div class="card"><h3>\u56DB \xB7 \u5F00\u59CB</h3><p class="muted">\u5728\u7F51\u6613\u4E91\u91CC\u9080\u8BF7\u5C0F\u53F7\u300C\u4E00\u8D77\u542C\u300D\uFF0CTA \u4F1A\u81EA\u5DF1\u8FDB\u623F\u966A\u4F60\u804A\uFF1B\u4E0D\u5728\u623F\u95F4\u65F6\u79C1\u4FE1 TA \u4E5F\u4F1A\u56DE\u3002\u670D\u52A1\u5668\u6BCF\u5206\u949F\u9192\u4E00\u6B21\uFF0C\u56DE\u590D\u4E00\u822C\u8981\u5341\u51E0\u79D2\u5230\u4E00\u5206\u949F\u3002</p></div>`;\n  $("#on").onclick = (e) => e.currentTarget.classList.toggle("on");\n  $("#save").onclick = async () => { const r = await post("/api/save", { base: $("#base").value, key: $("#key").value, model: $("#model").value, persona: $("#persona").value, me: $("#me").value, on: $("#on").classList.contains("on") }); if (!r.ok) return toast(r.msg || "\u6CA1\u4FDD\u5B58\u4E0A"); S = r; toast("\u5DF2\u4FDD\u5B58"); main(); };\n  $("#scan").onclick = scan;\n  $("#out") && ($("#out").onclick = async () => { if (!confirm("\u9000\u51FA\u5C0F\u53F7\uFF1F\u81EA\u52A8\u56DE\u590D\u4F1A\u505C\u3002")) return; S = await post("/api/logout"); main(); });\n  $("#copy") && ($("#copy").onclick = async () => { try { await navigator.clipboard.writeText(S.mcp); toast("\u5DF2\u590D\u5236"); } catch (e) { const t = document.createRange(); t.selectNodeContents($("#ml")); getSelection().removeAllRanges(); getSelection().addRange(t); toast("\u957F\u6309\u590D\u5236"); } });\n  $("#nl") && ($("#nl").onclick = async () => { if (!confirm("\u65E7\u94FE\u63A5\u4F1A\u5931\u6548\uFF0C\u5C0F\u624B\u673A\u91CC\u8981\u6362\u6210\u65B0\u7684\u3002\u7EE7\u7EED\uFF1F")) return; S = await post("/api/newlink"); main(); });\n}\nasync function scan() {\n  clearInterval(qrT);\n  const q = await post("/api/qr"); if (!q.ok) return toast("\u4E8C\u7EF4\u7801\u751F\u6210\u5931\u8D25");\n  const img = $("#qr"), m = $("#qm"); img.src = q.img; img.classList.remove("hide"); m.classList.remove("hide");\n  m.textContent = "\u7528\u5C0F\u53F7\u7684\u7F51\u6613\u4E91 App \u626B\u4E00\u626B\uFF08\u53EF\u622A\u56FE\u540E\u4ECE\u76F8\u518C\u9009\uFF09\uFF0C\u7136\u540E\u786E\u8BA4\u767B\u5F55";\n  let n = 0;\n  qrT = setInterval(async () => {\n    if (++n > 60) { clearInterval(qrT); m.textContent = "\u4E8C\u7EF4\u7801\u8FC7\u671F\u4E86\uFF0C\u518D\u70B9\u4E00\u6B21"; return; }\n    const r = await post("/api/qrcheck", { key: q.key });\n    if (r.code === 802) m.textContent = "\u5DF2\u626B\u7801" + (r.nick ? "\uFF08" + r.nick + "\uFF09" : "") + "\uFF0C\u5728\u624B\u673A\u4E0A\u70B9\u786E\u8BA4";\n    if (r.code === 800) { clearInterval(qrT); m.textContent = "\u4E8C\u7EF4\u7801\u8FC7\u671F\u4E86\uFF0C\u518D\u70B9\u4E00\u6B21"; }\n    if (r.code === 803) { clearInterval(qrT); S = r; toast("\u767B\u5F55\u597D\u4E86"); main(); }\n    if (r.ok === false) { clearInterval(qrT); m.textContent = r.msg; }\n  }, 2500);\n}\nboot();\n</script></body></html>\n';
+var page_default = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TA \u7684\u7F51\u6613\u4E91</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#fafafa;color:#2b2b2b;font:15px/1.8 -apple-system,"PingFang SC","Noto Serif SC",serif;-webkit-font-smoothing:antialiased}
+.w{max-width:520px;margin:0 auto;padding:48px 22px 80px}
+.k{font-size:11px;letter-spacing:.32em;color:#9a9a9a}
+h1{font-weight:400;font-size:24px;letter-spacing:.06em;margin:10px 0 24px}
+.card{background:#fff;border:1px solid #eee;border-radius:22px;padding:20px;margin:16px 0;animation:in .5s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card h3{font-weight:500;font-size:15px;letter-spacing:.05em;margin-bottom:10px}
+label{display:block;font-size:12px;color:#999;margin:12px 0 4px;letter-spacing:.06em}
+input,textarea{width:100%;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;transition:border .2s}
+input:focus,textarea:focus{border-color:#bbb}
+textarea{min-height:120px;resize:vertical}
+button{border:0;background:#1f1f1f;color:#fff;border-radius:999px;padding:11px 20px;font:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;margin-top:14px;transition:transform .2s,opacity .2s}
+button:active{transform:scale(.97)}
+button.g{background:#f1f1f1;color:#555}
+.mrow{display:flex;gap:8px;align-items:center}.mrow input{flex:1}.mrow button{margin-top:0;padding:10px 14px;white-space:nowrap;font-size:13px}
+select{width:100%;margin-top:8px;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;-webkit-appearance:none;appearance:none;padding-right:34px;background:#fcfcfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:#999;font-size:13px}
+.qr{width:200px;height:200px;margin:14px auto 4px;display:block;image-rendering:pixelated;border-radius:14px}
+.link{word-break:break-all;background:#f6f6f6;border-radius:12px;padding:12px;font-size:13px;color:#444;margin-top:8px}
+.sw{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.tg{width:48px;height:28px;border-radius:99px;background:#ddd;position:relative;cursor:pointer;transition:background .25s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tg.on{background:#2b2b2b}.tg.on::after{transform:translateX(20px)}
+.toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#2b2b2b;color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+.hide{display:none}
+</style></head><body><div class="w">
+<div class="k">FISH \xB7 NCM</div>
+<h1>TA \u7684\u7F51\u6613\u4E91</h1>
+<div id="app"></div>
+</div><div class="toast" id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s), app = $("#app");
+let PW = localStorage.getItem("fncm_pw") || "", S = {}, qrT = 0;
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); };
+const post = async (p, b) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json", "x-pw": PW }, body: JSON.stringify(b || {}) }); return r.json(); };
+const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function boot() {
+  const i = await post("/api/info");
+  if (!i.hasPw) return setPw();
+  if (!PW) return login();
+  const s = await post("/api/state");
+  if (!s.ok) { PW = ""; localStorage.removeItem("fncm_pw"); return login("\u5BC6\u7801\u4E0D\u5BF9"); }
+  S = s; main();
+}
+function setPw() {
+  app.innerHTML = \`<div class="card"><h3>\u5148\u8BBE\u4E00\u4E2A\u7BA1\u7406\u5BC6\u7801</h3><p class="muted">\u4EE5\u540E\u6253\u5F00\u8FD9\u4E00\u9875\u8981\u7528\u5B83\u3002\u5FD8\u4E86\u7684\u8BDD\u53EA\u80FD\u5220\u6389\u91CD\u65B0\u90E8\u7F72\u3002</p><label>\u7BA1\u7406\u5BC6\u7801</label><input id="p" type="password"><button id="b">\u8BBE\u7F6E</button></div>\`;
+  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }); if (!r.ok) return toast(r.msg); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };
+}
+function login(m) {
+  app.innerHTML = \`<div class="card"><h3>\u8F93\u5165\u7BA1\u7406\u5BC6\u7801</h3>\${m ? \`<p class="muted">\${m}</p>\` : ""}<input id="p" type="password"><button id="b">\u8FDB\u5165</button></div>\`;
+  $("#b").onclick = () => { PW = $("#p").value; localStorage.setItem("fncm_pw", PW); boot(); };
+}
+function main() {
+  app.innerHTML = \`
+  <div class="card"><h3>\u4E00 \xB7 \u5C0F\u53F7</h3>
+    <p class="muted" id="acc">\${S.login ? "\u5DF2\u767B\u5F55\uFF1A" + esc(S.nick) + "\uFF08uid " + esc(S.uid) + "\uFF09" : "\u8FD8\u6CA1\u767B\u5F55\u3002\u7528\u7ED9 TA \u7684\u7F51\u6613\u4E91\u5C0F\u53F7\u626B\u7801\u3002"}</p>
+    <img id="qr" class="qr hide"><p class="muted hide" id="qm" style="text-align:center"></p>
+    <div class="row"><button id="scan">\${S.login ? "\u6362\u4E00\u4E2A\u5C0F\u53F7" : "\u626B\u7801\u767B\u5F55"}</button>\${S.login ? '<button class="g" id="out">\u9000\u51FA\u5C0F\u53F7</button>' : ""}</div>
+  </div>
+  <div class="card"><h3>\u4E8C \xB7 AI \u548C\u4EBA\u8BBE</h3>
+    <p class="muted">\u548C\u4F60\u5C0F\u624B\u673A\u91CC\u586B\u7684\u4E00\u6837\u3002</p>
+    <label>API \u5730\u5740\uFF08\u5230 /v1 \u4E3A\u6B62\uFF09</label><input id="base" placeholder="https://xxx.com/v1" value="\${esc(S.ai.base)}">
+    <label>\u5BC6\u94A5</label><input id="key" type="password" placeholder="\${S.ai.hasKey ? "\u5DF2\u4FDD\u5B58\uFF0C\u4E0D\u6539\u5C31\u7559\u7A7A" : "sk-..."}">
+    <label>\u6A21\u578B</label><div class="mrow"><input id="model" placeholder="gpt-4o-mini" value="\${esc(S.ai.model)}"><button class="g" id="pull">\u62C9\u53D6\u6A21\u578B</button></div><select id="msel" class="hide"></select>
+    <label>TA \u7684\u4EBA\u8BBE</label><textarea id="persona" placeholder="\u4ECE\u5C0F\u624B\u673A\u91CC\u628A\u89D2\u8272\u4EBA\u8BBE\u590D\u5236\u8FC7\u6765">\${esc(S.persona)}</textarea>
+    <label>\u4F60\u81EA\u5DF1\u7684\u7F51\u6613\u4E91 uid\uFF08\u53EF\u4E0D\u586B\uFF0C\u4E00\u8D77\u542C\u65F6\u4F1A\u81EA\u52A8\u8BA4\u51FA\u4F60\uFF09</label><input id="me" inputmode="numeric" value="\${esc(S.me)}">
+    <div class="sw"><span>\u81EA\u52A8\u56DE\u590D\uFF08\u623F\u95F4 + \u79C1\u4FE1\uFF09</span><div class="tg \${S.on ? "on" : ""}" id="on"></div></div>
+    <button id="save">\u4FDD\u5B58</button>
+  </div>
+  <div class="card"><h3>\u4E09 \xB7 MCP \u94FE\u63A5</h3>
+    \${S.mcp ? \`<p class="muted">\u586B\u5230\u5C0F\u624B\u673A\u7684\u300C\u8FDC\u7A0B MCP\u300D\u91CC\u3002\u5B83\u7B49\u4E8E\u94A5\u5319\uFF0C\u522B\u53D1\u7ED9\u522B\u4EBA\u3002</p><div class="link" id="ml">\${esc(S.mcp)}</div><div class="row"><button id="copy">\u590D\u5236</button><button class="g" id="nl">\u6362\u4E00\u4E2A\u65B0\u94FE\u63A5</button></div>\` : \`<p class="muted">\u767B\u5F55\u5C0F\u53F7\u5E76\u4FDD\u5B58\u540E\uFF0C\u8FD9\u91CC\u4F1A\u51FA\u73B0\u94FE\u63A5\u3002</p>\`}
+  </div>
+  <div class="card"><h3>\u56DB \xB7 \u5F00\u59CB</h3><p class="muted">\u5728\u7F51\u6613\u4E91\u91CC\u9080\u8BF7\u5C0F\u53F7\u300C\u4E00\u8D77\u542C\u300D\uFF0CTA \u4F1A\u81EA\u5DF1\u8FDB\u623F\u966A\u4F60\u804A\uFF1B\u4E0D\u5728\u623F\u95F4\u65F6\u79C1\u4FE1 TA \u4E5F\u4F1A\u56DE\u3002\u670D\u52A1\u5668\u6BCF\u5206\u949F\u9192\u4E00\u6B21\uFF0C\u56DE\u590D\u4E00\u822C\u8981\u5341\u51E0\u79D2\u5230\u4E00\u5206\u949F\u3002</p></div>\`;
+  $("#on").onclick = (e) => e.currentTarget.classList.toggle("on");
+  $("#save").onclick = async () => { const r = await post("/api/save", { base: $("#base").value, key: $("#key").value, model: $("#model").value, persona: $("#persona").value, me: $("#me").value, on: $("#on").classList.contains("on") }); if (!r.ok) return toast(r.msg || "\u6CA1\u4FDD\u5B58\u4E0A"); S = r; toast("\u5DF2\u4FDD\u5B58"); main(); };
+  $("#pull").onclick = async () => { const b = $("#pull"); b.disabled = true; b.textContent = "\u62C9\u53D6\u4E2D\u2026"; const r = await post("/api/models", { base: $("#base").value, key: $("#key").value }).catch(() => ({})); b.disabled = false; b.textContent = "\u62C9\u53D6\u6A21\u578B"; if (!r.ok) return toast(r.msg || "\u62C9\u53D6\u5931\u8D25"); const m = $("#msel"), cur = $("#model").value; m.innerHTML = '<option value="">\u9009\u4E00\u4E2A\u6A21\u578B\uFF08\u5171 ' + r.models.length + ' \u4E2A\uFF09</option>' + r.models.map((x) => '<option' + (x === cur ? " selected" : "") + ' value="' + esc(x) + '">' + esc(x) + "</option>").join(""); m.classList.remove("hide"); m.onchange = () => { if (m.value) $("#model").value = m.value; }; toast("\u62C9\u5230 " + r.models.length + " \u4E2A\u6A21\u578B"); };
+  $("#scan").onclick = scan;
+  $("#out") && ($("#out").onclick = async () => { if (!confirm("\u9000\u51FA\u5C0F\u53F7\uFF1F\u81EA\u52A8\u56DE\u590D\u4F1A\u505C\u3002")) return; S = await post("/api/logout"); main(); });
+  $("#copy") && ($("#copy").onclick = async () => { try { await navigator.clipboard.writeText(S.mcp); toast("\u5DF2\u590D\u5236"); } catch (e) { const t = document.createRange(); t.selectNodeContents($("#ml")); getSelection().removeAllRanges(); getSelection().addRange(t); toast("\u957F\u6309\u590D\u5236"); } });
+  $("#nl") && ($("#nl").onclick = async () => { if (!confirm("\u65E7\u94FE\u63A5\u4F1A\u5931\u6548\uFF0C\u5C0F\u624B\u673A\u91CC\u8981\u6362\u6210\u65B0\u7684\u3002\u7EE7\u7EED\uFF1F")) return; S = await post("/api/newlink"); main(); });
+}
+async function scan() {
+  clearInterval(qrT);
+  const q = await post("/api/qr"); if (!q.ok) return toast("\u4E8C\u7EF4\u7801\u751F\u6210\u5931\u8D25");
+  const img = $("#qr"), m = $("#qm"); img.src = q.img; img.classList.remove("hide"); m.classList.remove("hide");
+  m.textContent = "\u7528\u5C0F\u53F7\u7684\u7F51\u6613\u4E91 App \u626B\u4E00\u626B\uFF08\u53EF\u622A\u56FE\u540E\u4ECE\u76F8\u518C\u9009\uFF09\uFF0C\u7136\u540E\u786E\u8BA4\u767B\u5F55";
+  let n = 0;
+  qrT = setInterval(async () => {
+    if (++n > 60) { clearInterval(qrT); m.textContent = "\u4E8C\u7EF4\u7801\u8FC7\u671F\u4E86\uFF0C\u518D\u70B9\u4E00\u6B21"; return; }
+    const r = await post("/api/qrcheck", { key: q.key });
+    if (r.code === 802) m.textContent = "\u5DF2\u626B\u7801" + (r.nick ? "\uFF08" + r.nick + "\uFF09" : "") + "\uFF0C\u5728\u624B\u673A\u4E0A\u70B9\u786E\u8BA4";
+    if (r.code === 800) { clearInterval(qrT); m.textContent = "\u4E8C\u7EF4\u7801\u8FC7\u671F\u4E86\uFF0C\u518D\u70B9\u4E00\u6B21"; }
+    if (r.code === 803) { clearInterval(qrT); S = r; toast("\u767B\u5F55\u597D\u4E86"); main(); }
+    if (r.ok === false) { clearInterval(qrT); m.textContent = r.msg; }
+  }, 2500);
+}
+boot();
+</script></body></html>
+`;
 
 // src/index.js
 var QR = "https://api-enhanced-orcin-eta.vercel.app";
@@ -24891,6 +24996,25 @@ async function api(r, env, p) {
     c.mk || (c.mk = rid(24));
     await putCfg(env, c);
     return J(view());
+  }
+  if (p === "/api/models") {
+    const ai = c.ai || {}, base = (String(b.base || "").trim() || ai.base || "").replace(/\/+$/, ""), key = String(b.key || "").trim() || ai.key || "";
+    if (!/^https?:\/\//.test(base)) return J({ ok: false, msg: "\u5148\u586B API \u5730\u5740" });
+    try {
+      const x = await fetch(base + "/models", { headers: key ? { Authorization: "Bearer " + key } : {} });
+      const t = await x.text();
+      let d = null;
+      try {
+        d = JSON.parse(t);
+      } catch (e) {
+      }
+      if (!x.ok) return J({ ok: false, msg: "\u62C9\u53D6\u5931\u8D25\uFF08" + x.status + "\uFF09" + (d && d.error && (d.error.message || d.error) || "").toString().slice(0, 80) });
+      const arr = Array.isArray(d) ? d : d && (d.data || d.models) || [];
+      const ids = [...new Set(arr.map((m) => typeof m === "string" ? m : m && (m.id || m.name)).filter(Boolean).map(String))].sort();
+      return ids.length ? J({ ok: true, models: ids }) : J({ ok: false, msg: "\u6CA1\u62C9\u5230\u6A21\u578B\uFF0C\u68C0\u67E5\u5730\u5740\u662F\u4E0D\u662F\u5230 /v1" });
+    } catch (e) {
+      return J({ ok: false, msg: "\u8FDE\u4E0D\u4E0A\u8FD9\u4E2A\u5730\u5740" });
+    }
   }
   if (p === "/api/newlink") {
     c.mk = rid(24);

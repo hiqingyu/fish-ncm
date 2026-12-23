@@ -43,6 +43,18 @@ async function api(r, env, p) {
     c.persona = String(b.persona || "").slice(0, 8000); c.me = /^\d+$/.test(String(b.me || "")) ? String(b.me) : ""; c.on = !!b.on; c.mk || (c.mk = rid(24));
     await putCfg(env, c); return J(view());
   }
+  if (p === "/api/models") {
+    const ai = c.ai || {}, base = (String(b.base || "").trim() || ai.base || "").replace(/\/+$/, ""), key = String(b.key || "").trim() || ai.key || "";
+    if (!/^https?:\/\//.test(base)) return J({ ok: false, msg: "先填 API 地址" });
+    try {
+      const x = await fetch(base + "/models", { headers: key ? { Authorization: "Bearer " + key } : {} });
+      const t = await x.text(); let d = null; try { d = JSON.parse(t); } catch (e) {}
+      if (!x.ok) return J({ ok: false, msg: "拉取失败（" + x.status + "）" + ((d && d.error && (d.error.message || d.error)) || "").toString().slice(0, 80) });
+      const arr = Array.isArray(d) ? d : (d && (d.data || d.models)) || [];
+      const ids = [...new Set(arr.map((m) => typeof m === "string" ? m : m && (m.id || m.name)).filter(Boolean).map(String))].sort();
+      return ids.length ? J({ ok: true, models: ids }) : J({ ok: false, msg: "没拉到模型，检查地址是不是到 /v1" });
+    } catch (e) { return J({ ok: false, msg: "连不上这个地址" }); }
+  }
   if (p === "/api/newlink") { c.mk = rid(24); await putCfg(env, c); return J(view()); }
   if (p === "/api/logout") { delete c.cookie; delete c.did; c.on = false; await putCfg(env, c); return J(view()); }
   return J({ ok: false }, 404);

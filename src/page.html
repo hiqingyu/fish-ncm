@@ -17,6 +17,8 @@ textarea{min-height:120px;resize:vertical}
 button{border:0;background:#1f1f1f;color:#fff;border-radius:999px;padding:11px 20px;font:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;margin-top:14px;transition:transform .2s,opacity .2s}
 button:active{transform:scale(.97)}
 button.g{background:#f1f1f1;color:#555}
+.mrow{display:flex;gap:8px;align-items:center}.mrow input{flex:1}.mrow button{margin-top:0;padding:10px 14px;white-space:nowrap;font-size:13px}
+select{width:100%;margin-top:8px;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;-webkit-appearance:none;appearance:none;padding-right:34px;background:#fcfcfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .muted{color:#999;font-size:13px}
 .qr{width:200px;height:200px;margin:14px auto 4px;display:block;image-rendering:pixelated;border-radius:14px}
@@ -66,7 +68,7 @@ function main() {
     <p class="muted">和你小手机里填的一样。</p>
     <label>API 地址（到 /v1 为止）</label><input id="base" placeholder="https://xxx.com/v1" value="${esc(S.ai.base)}">
     <label>密钥</label><input id="key" type="password" placeholder="${S.ai.hasKey ? "已保存，不改就留空" : "sk-..."}">
-    <label>模型</label><input id="model" placeholder="gpt-4o-mini" value="${esc(S.ai.model)}">
+    <label>模型</label><div class="mrow"><input id="model" placeholder="gpt-4o-mini" value="${esc(S.ai.model)}"><button class="g" id="pull">拉取模型</button></div><select id="msel" class="hide"></select>
     <label>TA 的人设</label><textarea id="persona" placeholder="从小手机里把角色人设复制过来">${esc(S.persona)}</textarea>
     <label>你自己的网易云 uid（可不填，一起听时会自动认出你）</label><input id="me" inputmode="numeric" value="${esc(S.me)}">
     <div class="sw"><span>自动回复（房间 + 私信）</span><div class="tg ${S.on ? "on" : ""}" id="on"></div></div>
@@ -78,6 +80,7 @@ function main() {
   <div class="card"><h3>四 · 开始</h3><p class="muted">在网易云里邀请小号「一起听」，TA 会自己进房陪你聊；不在房间时私信 TA 也会回。服务器每分钟醒一次，回复一般要十几秒到一分钟。</p></div>`;
   $("#on").onclick = (e) => e.currentTarget.classList.toggle("on");
   $("#save").onclick = async () => { const r = await post("/api/save", { base: $("#base").value, key: $("#key").value, model: $("#model").value, persona: $("#persona").value, me: $("#me").value, on: $("#on").classList.contains("on") }); if (!r.ok) return toast(r.msg || "没保存上"); S = r; toast("已保存"); main(); };
+  $("#pull").onclick = async () => { const b = $("#pull"); b.disabled = true; b.textContent = "拉取中…"; const r = await post("/api/models", { base: $("#base").value, key: $("#key").value }).catch(() => ({})); b.disabled = false; b.textContent = "拉取模型"; if (!r.ok) return toast(r.msg || "拉取失败"); const m = $("#msel"), cur = $("#model").value; m.innerHTML = '<option value="">选一个模型（共 ' + r.models.length + ' 个）</option>' + r.models.map((x) => '<option' + (x === cur ? " selected" : "") + ' value="' + esc(x) + '">' + esc(x) + "</option>").join(""); m.classList.remove("hide"); m.onchange = () => { if (m.value) $("#model").value = m.value; }; toast("拉到 " + r.models.length + " 个模型"); };
   $("#scan").onclick = scan;
   $("#out") && ($("#out").onclick = async () => { if (!confirm("退出小号？自动回复会停。")) return; S = await post("/api/logout"); main(); });
   $("#copy") && ($("#copy").onclick = async () => { try { await navigator.clipboard.writeText(S.mcp); toast("已复制"); } catch (e) { const t = document.createRange(); t.selectNodeContents($("#ml")); getSelection().removeAllRanges(); getSelection().addRange(t); toast("长按复制"); } });
