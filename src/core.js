@@ -47,6 +47,8 @@ export async function session(c, env, deadline) {
     // 不在一起听时，偶尔自己想做点什么（白天，至少隔 2 小时，平均约 2 小时一次）
     const hr = (new Date().getUTCHours() + 8) % 24;
     if (c.ai && c.ai.key && hr >= 9 && hr <= 23 && Date.now() - (st.idleT || 0) > 54e5 && Math.random() < 1 / 60) { st.idleT = Date.now(); await save(); await say("idle", ""); }
+    // 她不在时 TA 自己听歌：白天，至少隔 45 分钟，平均约一小时一首，从喜欢的歌和每日推荐里挑，上报进听歌排行
+    if (hr >= 9 && hr <= 23 && Date.now() - ((st.solo || {}).t || 0) > 27e5 && Math.random() < 1 / 30) await solo().catch(() => {});
     // 这一分钟里每 8 秒再看一次私信和邀请，回得快一点
     while (Date.now() < deadline - 14e3) { await sleep(8e3); if (await tryAccept().catch(() => false)) break; await dm().catch(() => {}); }
     return fin();
@@ -57,6 +59,13 @@ export async function session(c, env, deadline) {
   her && her.nickname && st.herNick !== her.nickname && (st.herNick = her.nickname);
   await op("heartbeat", { roomId: room, songId: "0", playStatus: "playing", progress: "30000" }).catch(() => {});
   await dm(); await cmts(); await herEv().catch(() => {});
+  async function solo() {
+    let pool = ((await op("recommend", {})).data || {}).dailySongs || [];
+    if (Math.random() < 0.5 || !pool.length) { const lk = ((await op("playlists", { uid: c.uid, limit: 5, offset: 0, includeVideo: true })).playlist || []).find((p) => p.specialType === 5); if (lk) pool = ((await op("playlist", { id: String(lk.id), n: 200, s: 0 })).playlist || {}).tracks || pool; }
+    const so = pool[Math.floor(Math.random() * pool.length)]; if (!so) return;
+    st.solo = { t: Date.now(), name: so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name }; await save();
+    await songName(so.id); // songName 里会上报听歌
+  }
   async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && op("weblog", { logs: JSON.stringify([{ action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {}); /* 记进 TA 的听歌排行 */ return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
   async function dm() {
     if (!c.me || !c.ai || !c.ai.key) return;
@@ -119,7 +128,7 @@ export async function session(c, env, deadline) {
     }
   }
   async function askAI(ask, one) {
-    const sys = c.persona + memTxt() + "\n你在用自己的网易云音乐账号。像真实的人那样说话，克制自然，不要旁白和引号。只输出 JSON：{\"say\":[\"内容\"]}";
+    const sys = c.persona + memTxt() + (!st.room && st.solo && Date.now() - st.solo.t < 108e5 ? "\n你刚才自己在网易云听了《" + st.solo.name + "》，可以自然提起，别硬聊。" : "") + "\n你在用自己的网易云音乐账号。像真实的人那样说话，克制自然，不要旁白和引号。只输出 JSON：{\"say\":[\"内容\"]}";
     try {
       const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: ask }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
       const j = await res.json(), r = parse(j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
@@ -195,7 +204,7 @@ export async function session(c, env, deadline) {
     const h = (kind === "dm" || kind === "idle" ? dmHist.slice(0, kind === "dm" ? -1 : undefined) : hist.slice(-14)).map((x) => (x.who === "ta" ? "你" : "u") + "：" + x.text).join("\n");
     const ask = kind === "dm" ? "u 在网易云私信你：" + data + "\n回 u。" : kind === "room" ? "u 刚在一起听房间里对你说：" + data + "\n回 u。" : kind === "join" ? "你刚被 u 拉进网易云的一起听房间，正在放《" + data + "》。打个招呼。" : kind === "idle" ? "你和 u 现在没在一起听歌。按你自己的性格和心情，想不想主动做点什么：私信 u（写在 say 里）、在 song 写一首你想分享的歌并在 act 里用 share 分享到动态、或者改个签名。大多数时候什么都不做，全部留空就行。" : "一起听里换成了《" + data + "》。你有自己挑剔的品味：只有特别喜欢的歌才 like（大概十首里一两首），偶尔有感触才 comment 或 share，大多数歌什么都不做，act 留空。大多数歌不用说话，只有真有感触才在 say 里说一两句，否则 say 留空数组。";
     const lyTxt = room && st.song && (kind === "song" || kind === "join" || kind === "room") ? await lyr(st.song).catch(() => "") : "";
-    const sys = c.persona + memTxt() + "\n你和 u（你最在意的人）各自拿着手机，在网易云音乐里远程一起听歌（不在同一个地方，碰不到对方，别说「过来抱抱」「摸摸头」这类当面的动作；多聊歌、歌词、各自在干嘛、心情）" + (st.songName ? "，当前在放《" + st.songName + "》" : "") + (lyTxt ? "，歌词片段：" + lyTxt : "") + "。最近的话：\n" + (h || "（暂无）") + "\n像真实的人用手机聊天那样，把话拆成短消息连着发：这次发 " + NN + " 条，每条一句、不超过 20 字，不要一大段，不要旁白和引号，不要重复你之前说过的话或意思。如果 u 让你换歌、切歌、点歌，或者你特别想放一首给 u，就在 song 里写「歌名 歌手」，否则留空。" + ((st.picks || []).length ? "你最近点过：" + st.picks.slice(-12).map((x) => "《" + x.n + "》").join("") + "，别再点这些，也别总点同一个歌手或同一种风格，换换口味、多试不同年代和语种的歌。" : "") + "你用的是自己的网易云账号，可以在 act 里做这些事（只在你真想做或 u 让你做时用，平时留空数组）：\"like\" 把当前歌加到你的我喜欢、\"comment:评论内容\" 在当前歌下面评论、\"share:配的话\" 把当前歌分享到你的网易云动态（想 @ u 就写 @u）、\"del\" 删掉你最新的一条动态（要重发就先 del 再 share；配文要写成动态本身的内容，别写“重新发一遍”这种话）、\"name:新名字\" 改你的网易云昵称、\"sign:新签名\" 改你的个性签名、\"add:歌单名\" 把当前这首（或你在 song 里点的那首）加进你的歌单（没有就新建成你和 u 都能编辑的共享歌单，名字你自己取或用 u 说的）、\"rm:歌单名\" 把当前这首从歌单删掉、\"mem:一句话\" 记下一件以后也该记得的事（u 的喜好、约定、重要的日子，平时不用）。只输出 JSON：{\"say\":[\"第一条\",\"第二条\"],\"song\":\"\",\"act\":[]}";
+    const sys = c.persona + memTxt() + (!st.room && st.solo && Date.now() - st.solo.t < 108e5 ? "\n你刚才自己在网易云听了《" + st.solo.name + "》，可以自然提起，别硬聊。" : "") + "\n你和 u（你最在意的人）各自拿着手机，在网易云音乐里远程一起听歌（不在同一个地方，碰不到对方，别说「过来抱抱」「摸摸头」这类当面的动作；多聊歌、歌词、各自在干嘛、心情）" + (st.songName ? "，当前在放《" + st.songName + "》" : "") + (lyTxt ? "，歌词片段：" + lyTxt : "") + "。最近的话：\n" + (h || "（暂无）") + "\n像真实的人用手机聊天那样，把话拆成短消息连着发：这次发 " + NN + " 条，每条一句、不超过 20 字，不要一大段，不要旁白和引号，不要重复你之前说过的话或意思。如果 u 让你换歌、切歌、点歌，或者你特别想放一首给 u，就在 song 里写「歌名 歌手」，否则留空。" + ((st.picks || []).length ? "你最近点过：" + st.picks.slice(-12).map((x) => "《" + x.n + "》").join("") + "，别再点这些，也别总点同一个歌手或同一种风格，换换口味、多试不同年代和语种的歌。" : "") + "你用的是自己的网易云账号，可以在 act 里做这些事（只在你真想做或 u 让你做时用，平时留空数组）：\"like\" 把当前歌加到你的我喜欢、\"comment:评论内容\" 在当前歌下面评论、\"share:配的话\" 把当前歌分享到你的网易云动态（想 @ u 就写 @u）、\"del\" 删掉你最新的一条动态（要重发就先 del 再 share；配文要写成动态本身的内容，别写“重新发一遍”这种话）、\"name:新名字\" 改你的网易云昵称、\"sign:新签名\" 改你的个性签名、\"add:歌单名\" 把当前这首（或你在 song 里点的那首）加进你的歌单（没有就新建成你和 u 都能编辑的共享歌单，名字你自己取或用 u 说的）、\"rm:歌单名\" 把当前这首从歌单删掉、\"mem:一句话\" 记下一件以后也该记得的事（u 的喜好、约定、重要的日子，平时不用）。只输出 JSON：{\"say\":[\"第一条\",\"第二条\"],\"song\":\"\",\"act\":[]}";
     let r = null;
     try {
       const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: ask }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
