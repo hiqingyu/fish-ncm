@@ -76,7 +76,21 @@ async function session0(c, env, deadline) {
   async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && op("weblog", { logs: JSON.stringify([{ action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {}); /* 记进 TA 的听歌排行 */ return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
   async function dm() {
     if (!c.me || !c.ai || !c.ai.key) return;
-    const txtOf = (m) => { try { const p = JSON.parse(m.msg); return typeof p.msg === "string" && !/resType/.test(m.msg) ? p.msg : ""; } catch (e) { return ""; } };
+    // 私信里的卡片（歌、歌单、专辑、动态、图片、视频、通用卡片）也转成文字给 TA 看
+    const txtOf = (m) => { try {
+      const p = JSON.parse(m.msg), ar = (x) => ((x && (x.artists || x.ar)) || [])[0], nm = (x) => (x && x.name) || "";
+      const w = typeof p.msg === "string" ? p.msg.trim() : "", k = [];
+      if (p.song) k.push("[分享了一首歌：《" + nm(p.song) + "》" + (ar(p.song) ? " - " + nm(ar(p.song)) : "") + "]");
+      if (p.playlist) k.push("[分享了歌单：《" + nm(p.playlist) + "》" + (p.playlist.creator && p.playlist.creator.nickname ? "，" + p.playlist.creator.nickname + " 建的" : "") + (p.playlist.trackCount ? "，" + p.playlist.trackCount + " 首" : "") + "]");
+      if (p.album) k.push("[分享了专辑：《" + nm(p.album) + "》" + (ar(p.album) ? " - " + nm(ar(p.album)) : (p.album.artist ? " - " + nm(p.album.artist) : "")) + "]");
+      if (p.event) { let j = {}; try { j = JSON.parse(p.event.json || "{}"); } catch (e) {} const who = (p.event.user || {}).nickname; k.push("[分享了一条动态" + (who ? "（" + who + " 发的）" : "") + "：" + (j.msg || "") + (j.song ? "（附歌《" + nm(j.song) + "》）" : "") + "]"); }
+      if (p.picInfo || p.pic || p.type === 16) k.push("[发了一张图片]");
+      if (p.mv || p.video) k.push("[分享了视频：《" + nm(p.mv || p.video) + ((p.video || {}).title || "") + "》]");
+      if (p.program || p.djRadio) k.push("[分享了电台/播客：《" + nm(p.program || p.djRadio) + "》]");
+      if (p.generalMsg && !/一起听/.test((p.generalMsg.title || "") + (p.generalMsg.noticeMsg || ""))) { const g = p.generalMsg; k.push("[发了卡片：" + [g.title, g.resName, g.subTitle].filter(Boolean).join(" · ") + "]"); }
+      if (/resType/.test(m.msg) && !k.length) return "";
+      return (k.length ? (w && !k.some((x) => x.includes(w)) ? w + " " : "") + k.join(" ") : w).trim();
+    } catch (e) { return ""; } };
     let r = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => ({}));
     let L = (r.msgs || []).filter((m) => String((m.fromUser || {}).userId) === c.me).sort((a, b) => a.time - b.time);
     // 她可能还在连发：最新一条不到 25 秒就先不回（下一轮再看），最早那条超过 45 秒就不等了

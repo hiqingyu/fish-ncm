@@ -24341,8 +24341,29 @@ async function session0(c, env, deadline) {
     if (!c.me || !c.ai || !c.ai.key) return;
     const txtOf = (m) => {
       try {
-        const p = JSON.parse(m.msg);
-        return typeof p.msg === "string" && !/resType/.test(m.msg) ? p.msg : "";
+        const p = JSON.parse(m.msg), ar = (x) => (x && (x.artists || x.ar) || [])[0], nm = (x) => x && x.name || "";
+        const w = typeof p.msg === "string" ? p.msg.trim() : "", k = [];
+        if (p.song) k.push("[\u5206\u4EAB\u4E86\u4E00\u9996\u6B4C\uFF1A\u300A" + nm(p.song) + "\u300B" + (ar(p.song) ? " - " + nm(ar(p.song)) : "") + "]");
+        if (p.playlist) k.push("[\u5206\u4EAB\u4E86\u6B4C\u5355\uFF1A\u300A" + nm(p.playlist) + "\u300B" + (p.playlist.creator && p.playlist.creator.nickname ? "\uFF0C" + p.playlist.creator.nickname + " \u5EFA\u7684" : "") + (p.playlist.trackCount ? "\uFF0C" + p.playlist.trackCount + " \u9996" : "") + "]");
+        if (p.album) k.push("[\u5206\u4EAB\u4E86\u4E13\u8F91\uFF1A\u300A" + nm(p.album) + "\u300B" + (ar(p.album) ? " - " + nm(ar(p.album)) : p.album.artist ? " - " + nm(p.album.artist) : "") + "]");
+        if (p.event) {
+          let j2 = {};
+          try {
+            j2 = JSON.parse(p.event.json || "{}");
+          } catch (e) {
+          }
+          const who = (p.event.user || {}).nickname;
+          k.push("[\u5206\u4EAB\u4E86\u4E00\u6761\u52A8\u6001" + (who ? "\uFF08" + who + " \u53D1\u7684\uFF09" : "") + "\uFF1A" + (j2.msg || "") + (j2.song ? "\uFF08\u9644\u6B4C\u300A" + nm(j2.song) + "\u300B\uFF09" : "") + "]");
+        }
+        if (p.picInfo || p.pic || p.type === 16) k.push("[\u53D1\u4E86\u4E00\u5F20\u56FE\u7247]");
+        if (p.mv || p.video) k.push("[\u5206\u4EAB\u4E86\u89C6\u9891\uFF1A\u300A" + nm(p.mv || p.video) + ((p.video || {}).title || "") + "\u300B]");
+        if (p.program || p.djRadio) k.push("[\u5206\u4EAB\u4E86\u7535\u53F0/\u64AD\u5BA2\uFF1A\u300A" + nm(p.program || p.djRadio) + "\u300B]");
+        if (p.generalMsg && !/一起听/.test((p.generalMsg.title || "") + (p.generalMsg.noticeMsg || ""))) {
+          const g2 = p.generalMsg;
+          k.push("[\u53D1\u4E86\u5361\u7247\uFF1A" + [g2.title, g2.resName, g2.subTitle].filter(Boolean).join(" \xB7 ") + "]");
+        }
+        if (/resType/.test(m.msg) && !k.length) return "";
+        return (k.length ? (w && !k.some((x) => x.includes(w)) ? w + " " : "") + k.join(" ") : w).trim();
       } catch (e) {
         return "";
       }
