@@ -2,7 +2,7 @@
 import "./shim.js";
 import SDK from "./NIM_Web_SDK.js";
 import { Client } from "./client.ts";
-import { findList, addTo, delFrom, songsOf } from "./pl.js";
+import { findList, addTo, delFrom, songsOf, myLists } from "./pl.js";
 const APP = "3a6a3e48f6854dfa4e4464f3bdaec3b4";
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,GET,OPTIONS", "access-control-allow-headers": "content-type,authorization,mcp-protocol-version,mcp-session-id,accept" };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...CORS } });
@@ -85,7 +85,7 @@ export async function session(c, env, deadline) {
     if (!L.length) return;
     const dmT0 = st.dmT; st.dmT = Math.max(st.dmT, L[L.length - 1].time); st.dmT !== dmT0 && await save();
     const txt = nw.map(txtOf).filter(Boolean);
-    txt.length && await say("dm", txt.join("\n"));
+    if (txt.length) { const ok = await say("dm", txt.join("\n")); if (!ok && !st.dmRetry) { st.dmT = dmT0; st.dmRetry = 1; await save(); } else if (st.dmRetry) { st.dmRetry = 0; await save(); } } // 没回出去就退回，下一次再试一次
   }
   // 评论通知：每 2 分钟看一次，有人（包括 u）评论/回复 TA 就回一条
   // u 发了新动态：TA 去评论一句（每 3 分钟看一次）
@@ -156,6 +156,10 @@ export async function session(c, env, deadline) {
           const pl = await findList(op, c.uid, (/[:：]/.test(a) ? v : "") || st.plLast || "", k === "add", c.me); pl && (st.plLast = pl.name);
           if (pl) { k === "add" ? await addTo(op, pl.id, id) : await delFrom(op, pl.id, id); lim.pl.push(now); log.push(k + " " + pl.name); }
         }
+        else if ((k === "plname" || k === "pldesc") && v && recent("pl", 36e5, 6)) {
+          const L = await myLists(op, c.uid), pl = L.find((x) => x.name === st.plLast) || L.find((x) => x.shared) || null;
+          if (pl) { k === "plname" ? (await op("playlistName", { id: pl.id, name: v.slice(0, 40) }), st.plLast = v.slice(0, 40)) : await op("playlistDesc", { id: pl.id, desc: v }); lim.pl.push(now); log.push(k); }
+        }
         else if (k === "mem" && v && recent("mem", 864e5, 8)) { MEM.push({ t: now, by: "网易云", text: v }); MEM = MEM.slice(-60); await env.KV.put("mem", JSON.stringify(MEM)); lim.mem = lim.mem || []; lim.mem.push(now); log.push("mem"); }
         else if ((k === "name" || k === "sign") && v && recent("prof", 864e5, 2)) {
           const pf = (await op("login")).profile || {};
@@ -204,7 +208,7 @@ export async function session(c, env, deadline) {
     const h = (kind === "dm" || kind === "idle" ? dmHist.slice(0, kind === "dm" ? -1 : undefined) : hist.slice(-14)).map((x) => (x.who === "ta" ? "你" : "u") + "：" + x.text).join("\n");
     const ask = kind === "dm" ? "u 在网易云私信你：" + data + "\n回 u。" : kind === "room" ? "u 刚在一起听房间里对你说：" + data + "\n回 u。" : kind === "join" ? "你刚被 u 拉进网易云的一起听房间，正在放《" + data + "》。打个招呼。" : kind === "idle" ? "你和 u 现在没在一起听歌。按你自己的性格和心情，想不想主动做点什么：私信 u（写在 say 里）、在 song 写一首你想分享的歌并在 act 里用 share 分享到动态、或者改个签名。大多数时候什么都不做，全部留空就行。" : "一起听里换成了《" + data + "》。你有自己挑剔的品味：只有特别喜欢的歌才 like（大概十首里一两首），偶尔有感触才 comment 或 share，大多数歌什么都不做，act 留空。大多数歌不用说话，只有真有感触才在 say 里说一两句，否则 say 留空数组。";
     const lyTxt = room && st.song && (kind === "song" || kind === "join" || kind === "room") ? await lyr(st.song).catch(() => "") : "";
-    const sys = c.persona + memTxt() + (!st.room && st.solo && Date.now() - st.solo.t < 108e5 ? "\n你刚才自己在网易云听了《" + st.solo.name + "》，可以自然提起，别硬聊。" : "") + "\n你和 u（你最在意的人）各自拿着手机，在网易云音乐里远程一起听歌（不在同一个地方，碰不到对方，别说「过来抱抱」「摸摸头」这类当面的动作；多聊歌、歌词、各自在干嘛、心情）" + (st.songName ? "，当前在放《" + st.songName + "》" : "") + (lyTxt ? "，歌词片段：" + lyTxt : "") + "。最近的话：\n" + (h || "（暂无）") + "\n像真实的人用手机聊天那样，把话拆成短消息连着发：这次发 " + NN + " 条，每条一句、不超过 20 字，不要一大段，不要旁白和引号，不要重复你之前说过的话或意思。如果 u 让你换歌、切歌、点歌，或者你特别想放一首给 u，就在 song 里写「歌名 歌手」，否则留空。" + ((st.picks || []).length ? "你最近点过：" + st.picks.slice(-12).map((x) => "《" + x.n + "》").join("") + "，别再点这些，也别总点同一个歌手或同一种风格，换换口味、多试不同年代和语种的歌。" : "") + "你用的是自己的网易云账号，可以在 act 里做这些事（只在你真想做或 u 让你做时用，平时留空数组）：\"like\" 把当前歌加到你的我喜欢、\"comment:评论内容\" 在当前歌下面评论、\"share:配的话\" 把当前歌分享到你的网易云动态（想 @ u 就写 @u）、\"del\" 删掉你最新的一条动态（要重发就先 del 再 share；配文要写成动态本身的内容，别写“重新发一遍”这种话）、\"name:新名字\" 改你的网易云昵称、\"sign:新签名\" 改你的个性签名、\"add:歌单名\" 把当前这首（或你在 song 里点的那首）加进你的歌单（没有就新建成你和 u 都能编辑的共享歌单，名字你自己取或用 u 说的）、\"rm:歌单名\" 把当前这首从歌单删掉、\"mem:一句话\" 记下一件以后也该记得的事（u 的喜好、约定、重要的日子，平时不用）。只输出 JSON：{\"say\":[\"第一条\",\"第二条\"],\"song\":\"\",\"act\":[]}";
+    const sys = c.persona + memTxt() + (!st.room && st.solo && Date.now() - st.solo.t < 108e5 ? "\n你刚才自己在网易云听了《" + st.solo.name + "》，可以自然提起，别硬聊。" : "") + "\n你和 u（你最在意的人）各自拿着手机，在网易云音乐里远程一起听歌（不在同一个地方，碰不到对方，别说「过来抱抱」「摸摸头」这类当面的动作；多聊歌、歌词、各自在干嘛、心情）" + (st.songName ? "，当前在放《" + st.songName + "》" : "") + (lyTxt ? "，歌词片段：" + lyTxt : "") + "。最近的话：\n" + (h || "（暂无）") + "\n像真实的人用手机聊天那样，把话拆成短消息连着发：这次发 " + NN + " 条，每条一句、不超过 20 字，不要一大段，不要旁白和引号，不要重复你之前说过的话或意思。如果 u 让你换歌、切歌、点歌，或者你特别想放一首给 u，就在 song 里写「歌名 歌手」，否则留空。" + ((st.picks || []).length ? "你最近点过：" + st.picks.slice(-12).map((x) => "《" + x.n + "》").join("") + "，别再点这些，也别总点同一个歌手或同一种风格，换换口味、多试不同年代和语种的歌。" : "") + "你用的是自己的网易云账号，可以在 act 里做这些事（只在你真想做或 u 让你做时用，平时留空数组）：\"like\" 把当前歌加到你的我喜欢、\"comment:评论内容\" 在当前歌下面评论、\"share:配的话\" 把当前歌分享到你的网易云动态（想 @ u 就写 @u）、\"del\" 删掉你最新的一条动态（要重发就先 del 再 share；配文要写成动态本身的内容，别写“重新发一遍”这种话）、\"name:新名字\" 改你的网易云昵称、\"sign:新签名\" 改你的个性签名、\"add:歌单名\" 把当前这首（或你在 song 里点的那首）加进你的歌单（没有就新建成你和 u 都能编辑的共享歌单，名字你自己取或用 u 说的）、\"rm:歌单名\" 把当前这首从歌单删掉、\"plname:新名字\" 给你们的共享歌单改名（名字你自己想）、\"pldesc:介绍\" 改共享歌单的介绍、\"mem:一句话\" 记下一件以后也该记得的事（u 的喜好、约定、重要的日子，平时不用）。只输出 JSON：{\"say\":[\"第一条\",\"第二条\"],\"song\":\"\",\"act\":[]}";
     let r = null;
     try {
       const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: ask }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
@@ -228,7 +232,7 @@ export async function session(c, env, deadline) {
     parts = parts.filter((t) => !said.some((o) => like2(t, o)));
     !parts.length && all0.length && (kind === "dm" || kind === "room") && (parts = [all0[all0.length - 1]]); // 她说话了就一定回一句
     parts = parts.filter((t, i) => !parts.slice(0, i).some((o) => like2(t, o))); // 同一批里两句太像也只留一句
-    if (!parts.length) { sw && await sw; return true; }
+    if (!parts.length) { sw && await sw; return !((kind === "dm" || kind === "room") && !all0.length); } // 她说话了却一句没回，算失败，下一班再试
     (kind === "song" || kind === "idle") && (st.lastSay = Date.now());
     st.sent = (st.sent || []).concat(parts).slice(-30);
     parts = parts.filter((t, i) => parts.indexOf(t) === i);

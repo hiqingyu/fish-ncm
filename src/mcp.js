@@ -13,6 +13,7 @@ const TOOLS = [
   { name: "playlist_songs", description: "看某个歌单里有哪些歌", inputSchema: S({ name: str("歌单名") }) },
   { name: "playlist_add", description: "把歌加进你的歌单。歌单不存在就新建成你和对方都能编辑的共享歌单（名字你自己取或用对方说的），并私信发给对方。不给歌就加当前在放的", inputSchema: S({ name: str("歌单名"), id: str("歌曲 id，可省"), query: str("搜索词，没有 id 时用，可省") }, ["name"]) },
   { name: "playlist_remove", description: "把歌从你的歌单里删掉", inputSchema: S({ name: str("歌单名"), id: str("歌曲 id，可省"), query: str("歌名，可省；不给就删当前在放的") }) },
+  { name: "playlist_edit", description: "改歌单的名字或介绍（包括你们的共享歌单）", inputSchema: S({ name: str("现在的歌单名"), new_name: str("新名字，可省"), desc: str("新介绍，可省") }, ["name"]) },
   { name: "now_playing", description: "查看小号当前是否在一起听房间、正在放什么歌、房间里有谁", inputSchema: S({}) },
   { name: "accept_invite", description: "接受最近收到的网易云「一起听」邀请（对方在网易云里邀请了这个号之后调用），进入房间", inputSchema: S({}) },
   { name: "leave_room", description: "退出当前一起听房间", inputSchema: S({}) },
@@ -95,6 +96,7 @@ async function call(name, a, env, c, mk) {
       if (!id) id = await songOf(""); if (!id) return "没找到这首歌";
       add ? await addTo(op, pl.id, id) : await delFrom(op, pl.id, id); return (add ? "已加进「" : "已从「") + pl.name + (add ? "」" : "」删掉") + "：" + id;
     }
+    case "playlist_edit": { const pl = await findList(op, c.uid, a.name, false); if (!pl) return "没有这个歌单"; a.new_name && await op("playlistName", { id: pl.id, name: String(a.new_name).slice(0, 40) }); a.desc && await op("playlistDesc", { id: pl.id, desc: String(a.desc) }); return "改好了"; }
     case "now_playing": {
       const i = await st(); if (!i) return "现在不在一起听房间里";
       const sid = await cur(); const so = sid ? ((await op("detail", { c: JSON.stringify([{ id: Number(sid) }]) })).songs || [])[0] : null;
