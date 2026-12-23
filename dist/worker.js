@@ -24230,9 +24230,21 @@ var cut = (t) => {
   }));
   return out;
 };
+var CUR = null;
 async function session(c, env, deadline) {
+  CUR = null;
+  try {
+    return await session0(c, env, deadline);
+  } catch (e) {
+    if (CUR && JSON.stringify(CUR.st) !== CUR.st0) await CUR.env.KV.put(CUR.sk, JSON.stringify(CUR.st)).catch(() => {
+    });
+    throw e;
+  }
+}
+async function session0(c, env, deadline) {
   const cl = mk(c), op = (n, p, x) => cl.request(n, p || {}, x || "");
   const sk = "st:" + c.uid, st0 = await env.KV.get(sk) || "{}", st = JSON.parse(st0);
+  CUR = { st, st0, sk, env };
   const log = [];
   let MEM = [];
   try {
@@ -24241,8 +24253,8 @@ async function session(c, env, deadline) {
   }
   const memTxt = () => MEM.length ? "\n\u4F60\u4EEC\u4E4B\u95F4\u8BB0\u5F97\u7684\u4E8B\uFF08\u5C0F\u624B\u673A\u548C\u7F51\u6613\u4E91\u5171\u7528\uFF0C\u6309\u65F6\u95F4\uFF09\uFF1A\n" + MEM.slice(-30).map((x) => "- " + x.text).join("\n") : "";
   let room = "", chat = "", hist = [], busy = Promise.resolve(), songQ = 0, dmHist = [];
-  const save = () => env.KV.put(sk, JSON.stringify(st)).catch(() => {
-  });
+  const save = async () => {
+  };
   let d = (await op("status")).data || {}, info = d.roomInfo || {};
   async function tryAccept() {
     const r = await op("inbox", { offset: 0, limit: 10, total: "true" });
@@ -25285,7 +25297,8 @@ var index_default = {
       try {
         await session(c, env, Date.now() + 52e3);
       } catch (e) {
-        await env.KV.put("lastErr", String(e && (e.stack || e.message) || e).slice(0, 800));
+        const m = String(e && (e.stack || e.message) || e).slice(0, 800);
+        if (await env.KV.get("lastErr") !== m) await env.KV.put("lastErr", m);
       }
       if (c.me && c.me !== me0) {
         const c2 = await getCfg(env);

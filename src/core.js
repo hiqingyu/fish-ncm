@@ -12,14 +12,21 @@ const mk = (c) => new Client({ NCM_COOKIE: c.cookie, NCM_DEVICE_ID: c.did, MCP_P
 function parse(t) { const m = String(t || "").replace(/```json|```/g, "").match(/\{[\s\S]*\}/); try { return m ? JSON.parse(m[0]) : null; } catch (e) { return null; } }
 const cut = (t) => { const out = []; String(t).split(/\n+/).forEach((ln) => (ln.match(/[^。！？!?~～…]+[。！？!?~～…]*/g) || [ln]).forEach((x) => { x = x.replace(/[。]+$/, "").trim(); x && (out.length && out[out.length - 1].length + x.length <= 8 ? out[out.length - 1] += "，" + x : out.push(x)); })); return out; };
 
+let CUR = null;
 export async function session(c, env, deadline) {
+  CUR = null;
+  try { return await session0(c, env, deadline); }
+  catch (e) { if (CUR && JSON.stringify(CUR.st) !== CUR.st0) await CUR.env.KV.put(CUR.sk, JSON.stringify(CUR.st)).catch(() => {}); throw e; }
+}
+async function session0(c, env, deadline) {
   const cl = mk(c), op = (n, p, x) => cl.request(n, p || {}, x || "");
   const sk = "st:" + c.uid, st0 = (await env.KV.get(sk)) || "{}", st = JSON.parse(st0);
+  CUR = { st, st0, sk, env };
   const log = [];
   let MEM = []; try { MEM = JSON.parse((await env.KV.get("mem")) || "[]"); } catch (e) {}
   const memTxt = () => MEM.length ? "\n你们之间记得的事（小手机和网易云共用，按时间）：\n" + MEM.slice(-30).map((x) => "- " + x.text).join("\n") : "";
   let room = "", chat = "", hist = [], busy = Promise.resolve(), songQ = 0, dmHist = [];
-  const save = () => env.KV.put(sk, JSON.stringify(st)).catch(() => {});
+  const save = async () => {}; // 省 KV 写入：状态只在本轮结束时写一次（免费每天 1000 次）
   let d = (await op("status")).data || {}, info = d.roomInfo || {};
   async function tryAccept() {
     const r = await op("inbox", { offset: 0, limit: 10, total: "true" });
