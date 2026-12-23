@@ -1,7 +1,7 @@
 // 歌单：TA 用自己的小号建歌单、加歌、删歌（op 是 Client.request 的包装）
 export async function myLists(op, uid) {
   const r = await op("playlists", { uid: String(uid), limit: 50, offset: 0, includeVideo: true });
-  return (r.playlist || []).filter((p) => String((p.creator || {}).userId) === String(uid)).map((p) => ({ id: String(p.id), name: p.name, n: p.trackCount }));
+  return (r.playlist || []).filter((p) => String((p.creator || {}).userId) === String(uid) || p.specialType === 300).map((p) => ({ id: String(p.id), name: p.name, n: p.trackCount }));
 }
 export async function findList(op, uid, name, make, me) {
   name = String(name || "").trim().slice(0, 40);
