@@ -72,12 +72,14 @@ export async function session(c, env, deadline) {
     const txtOf = (m) => { try { const p = JSON.parse(m.msg); return typeof p.msg === "string" && !/resType/.test(m.msg) ? p.msg : ""; } catch (e) { return ""; } };
     let r = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => ({}));
     let L = (r.msgs || []).filter((m) => String((m.fromUser || {}).userId) === c.me).sort((a, b) => a.time - b.time);
-    // 她可能还在打字：最新一条不到 10 秒就再等一会儿
-    if (st.dmT && L.length && L[L.length - 1].time > st.dmT && Date.now() - L[L.length - 1].time < 1e4) {
-      await sleep(9e3);
+    // 她可能还在连发：最新一条不到 25 秒就先不回（下一轮再看），最早那条超过 45 秒就不等了
+    const busy = () => { const q = st.dmT ? L.filter((m) => m.time > st.dmT) : []; return q.length && Date.now() - q[q.length - 1].time < 25e3 && Date.now() - q[0].time < 45e3; };
+    while (busy() && Date.now() < deadline - 2e4) {
+      await sleep(6e3);
       r = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => r);
       L = (r.msgs || []).filter((m) => String((m.fromUser || {}).userId) === c.me).sort((a, b) => a.time - b.time);
     }
+    if (busy()) return;
     dmHist = (r.msgs || []).slice().sort((a, b) => a.time - b.time).map((m) => ({ who: String((m.fromUser || {}).userId) === c.me ? "u" : "ta", text: txtOf(m) })).filter((x) => x.text).slice(-14);
     L.length && L[0].fromUser.nickname && (st.herNick = L[0].fromUser.nickname);
     if (!st.dmT) { st.dmT = L.length ? L[L.length - 1].time : Date.now(); return; }

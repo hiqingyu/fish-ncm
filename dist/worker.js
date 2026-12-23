@@ -24337,11 +24337,16 @@ async function session(c, env, deadline) {
     };
     let r = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => ({}));
     let L = (r.msgs || []).filter((m) => String((m.fromUser || {}).userId) === c.me).sort((a, b) => a.time - b.time);
-    if (st.dmT && L.length && L[L.length - 1].time > st.dmT && Date.now() - L[L.length - 1].time < 1e4) {
-      await sleep(9e3);
+    const busy2 = () => {
+      const q = st.dmT ? L.filter((m) => m.time > st.dmT) : [];
+      return q.length && Date.now() - q[q.length - 1].time < 25e3 && Date.now() - q[0].time < 45e3;
+    };
+    while (busy2() && Date.now() < deadline - 2e4) {
+      await sleep(6e3);
       r = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => r);
       L = (r.msgs || []).filter((m) => String((m.fromUser || {}).userId) === c.me).sort((a, b) => a.time - b.time);
     }
+    if (busy2()) return;
     dmHist = (r.msgs || []).slice().sort((a, b) => a.time - b.time).map((m) => ({ who: String((m.fromUser || {}).userId) === c.me ? "u" : "ta", text: txtOf(m) })).filter((x) => x.text).slice(-14);
     L.length && L[0].fromUser.nickname && (st.herNick = L[0].fromUser.nickname);
     if (!st.dmT) {
