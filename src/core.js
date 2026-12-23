@@ -111,9 +111,13 @@ async function session0(c, env, deadline) {
       const th = (e.info || {}).threadId || "A_EV_2_" + e.id + "_" + c.me;
       const sys = (c.persona || "") + memTxt() + "\n你在用自己的网易云音乐账号。像真实的人那样说话，克制自然，不要旁白和引号。只输出 JSON：{\"say\":[\"内容\"]}";
       let t = "";
+      // 动态里的图（最多 3 张）一起给 AI 看；模型不支持看图就退回只看文字
+      const pics = (e.pics || j.pics || []).map((x) => x && (x.originUrl || x.rectangleUrl || x.squareUrl || x.pcRectangleUrl)).filter(Boolean).slice(0, 3).map((u) => String(u).replace(/^http:/, "https:").split("?")[0] + "?param=800y800");
+      const txt = "u（你最在意的人）刚在网易云发了一条动态：" + (j.msg || "（没写字）") + song + (pics.length ? "\n还配了 " + pics.length + " 张图，就是下面这些，评论时可以说到图里的东西。" : "") + "\n在下面评论一句，30 字以内。";
+      const ask = (withPic) => fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: withPic ? [{ type: "text", text: txt }].concat(pics.map((u) => ({ type: "image_url", image_url: { url: u } }))) : txt.replace(/\n还配了[^\n]*/, pics.length ? "\n（还配了 " + pics.length + " 张图，你看不到图，别假装看到了）" : "") }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) }).then(async (r) => { const o = await r.json(); if (!r.ok || o.error || !((o.choices || [])[0] || {}).message) throw new Error("ai"); return o; });
       try {
-        const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: "u（你最在意的人）刚在网易云发了一条动态：" + (j.msg || "（没写字）") + song + "\n在下面评论一句，30 字以内。" }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
-        const o = await res.json(), m = ((((o.choices || [])[0] || {}).message || {}).content || "").replace(/```json|```/g, "");
+        let o; try { o = await ask(pics.length > 0); } catch (x) { if (!pics.length) throw x; o = await ask(false); }
+        const m = ((((o.choices || [])[0] || {}).message || {}).content || "").replace(/```json|```/g, "");
         const p2 = JSON.parse(m.slice(m.indexOf("{"), m.lastIndexOf("}") + 1));
         t = [].concat(p2.say || []).join("，").trim();
       } catch (x) {}

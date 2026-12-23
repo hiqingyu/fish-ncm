@@ -24400,9 +24400,22 @@ async function session0(c, env, deadline) {
       const th = (e.info || {}).threadId || "A_EV_2_" + e.id + "_" + c.me;
       const sys = (c.persona || "") + memTxt() + '\n\u4F60\u5728\u7528\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u97F3\u4E50\u8D26\u53F7\u3002\u50CF\u771F\u5B9E\u7684\u4EBA\u90A3\u6837\u8BF4\u8BDD\uFF0C\u514B\u5236\u81EA\u7136\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u5185\u5BB9"]}';
       let t = "";
+      const pics = (e.pics || j2.pics || []).map((x) => x && (x.originUrl || x.rectangleUrl || x.squareUrl || x.pcRectangleUrl)).filter(Boolean).slice(0, 3).map((u) => String(u).replace(/^http:/, "https:").split("?")[0] + "?param=800y800");
+      const txt = "u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u521A\u5728\u7F51\u6613\u4E91\u53D1\u4E86\u4E00\u6761\u52A8\u6001\uFF1A" + (j2.msg || "\uFF08\u6CA1\u5199\u5B57\uFF09") + song + (pics.length ? "\n\u8FD8\u914D\u4E86 " + pics.length + " \u5F20\u56FE\uFF0C\u5C31\u662F\u4E0B\u9762\u8FD9\u4E9B\uFF0C\u8BC4\u8BBA\u65F6\u53EF\u4EE5\u8BF4\u5230\u56FE\u91CC\u7684\u4E1C\u897F\u3002" : "") + "\n\u5728\u4E0B\u9762\u8BC4\u8BBA\u4E00\u53E5\uFF0C30 \u5B57\u4EE5\u5185\u3002";
+      const ask = (withPic) => fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: withPic ? [{ type: "text", text: txt }].concat(pics.map((u) => ({ type: "image_url", image_url: { url: u } }))) : txt.replace(/\n还配了[^\n]*/, pics.length ? "\n\uFF08\u8FD8\u914D\u4E86 " + pics.length + " \u5F20\u56FE\uFF0C\u4F60\u770B\u4E0D\u5230\u56FE\uFF0C\u522B\u5047\u88C5\u770B\u5230\u4E86\uFF09" : "") }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) }).then(async (r2) => {
+        const o = await r2.json();
+        if (!r2.ok || o.error || !((o.choices || [])[0] || {}).message) throw new Error("ai");
+        return o;
+      });
       try {
-        const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: "u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u521A\u5728\u7F51\u6613\u4E91\u53D1\u4E86\u4E00\u6761\u52A8\u6001\uFF1A" + (j2.msg || "\uFF08\u6CA1\u5199\u5B57\uFF09") + song + "\n\u5728\u4E0B\u9762\u8BC4\u8BBA\u4E00\u53E5\uFF0C30 \u5B57\u4EE5\u5185\u3002" }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
-        const o = await res.json(), m = ((((o.choices || [])[0] || {}).message || {}).content || "").replace(/```json|```/g, "");
+        let o;
+        try {
+          o = await ask(pics.length > 0);
+        } catch (x) {
+          if (!pics.length) throw x;
+          o = await ask(false);
+        }
+        const m = ((((o.choices || [])[0] || {}).message || {}).content || "").replace(/```json|```/g, "");
         const p2 = JSON.parse(m.slice(m.indexOf("{"), m.lastIndexOf("}") + 1));
         t = [].concat(p2.say || []).join("\uFF0C").trim();
       } catch (x) {
