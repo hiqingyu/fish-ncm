@@ -84,9 +84,9 @@ export default {
     ctx.waitUntil((async () => {
       const c = await getCfg(env);
       if (!c.on || !c.cookie || !(c.ai || {}).key) return;
-      const me0 = c.me;
+      const me0 = c.me, nk0 = c.nick;
       try { await session(c, env, Date.now() + 52e3); } catch (e) { const m = String((e && (e.stack || e.message)) || e).slice(0, 800); if ((await env.KV.get("lastErr")) !== m) await env.KV.put("lastErr", m); }
-      if (c.me && c.me !== me0) { const c2 = await getCfg(env); c2.me = c.me; await putCfg(env, c2); }
+      if ((c.me && c.me !== me0) || c.nick !== nk0) { const c2 = await getCfg(env); c2.me = c.me || c2.me; c2.nick = c.nick; await putCfg(env, c2); }
     })());
   },
 };
