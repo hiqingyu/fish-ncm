@@ -20,7 +20,7 @@ export async function session(c, env, deadline) {
   let room = "", chat = "", hist = [], busy = Promise.resolve(), songQ = 0, dmHist = [];
   const save = () => env.KV.put(sk, JSON.stringify(st)).catch(() => {});
   let d = (await op("status")).data || {}, info = d.roomInfo || {};
-  if (!d.inRoom) {
+  async function tryAccept() {
     const r = await op("inbox", { offset: 0, limit: 10, total: "true" });
     const cand = (r.msgs || []).map((m) => ({ t: m.lastMsgTime || 0, raw: m.lastMsg }));
     // 邀请之后又聊了几句的话，会话最新一条就不是邀请了：再翻一下和 u 的私信记录
@@ -35,15 +35,19 @@ export async function session(c, env, deadline) {
       await op("accept", { roomId: rid, inviterId: inv, listenTogetherRefer: "1" });
       st.lastAcc = rid; log.push("accept");
       d = (await op("status")).data || {}, info = d.roomInfo || {};
-      break;
+      return true;
     }
+    return false;
   }
+  if (!d.inRoom) await tryAccept();
   if (!d.inRoom) {
     if (st.room) st.room = "";
     await dm(); await cmts(); await herEv().catch(() => {});
     // 不在一起听时，偶尔自己想做点什么（白天，至少隔 2 小时，平均约 3 小时一次）
     const hr = (new Date().getUTCHours() + 8) % 24;
     if (c.ai && c.ai.key && hr >= 9 && hr <= 23 && Date.now() - (st.idleT || 0) > 72e5 && Math.random() < 1 / 120) { st.idleT = Date.now(); await save(); await say("idle", ""); }
+    // 这一分钟里每 8 秒再看一次私信和邀请，回得快一点
+    while (Date.now() < deadline - 14e3) { await sleep(8e3); if (await tryAccept().catch(() => false)) break; await dm().catch(() => {}); }
     return fin();
   }
   room = info.roomId, chat = String(info.chatRoomId || "");
@@ -69,7 +73,7 @@ export async function session(c, env, deadline) {
     if (!st.dmT) { st.dmT = L.length ? L[L.length - 1].time : Date.now(); return; }
     const nw = L.filter((m) => m.time > st.dmT && Date.now() - m.time < 30 * 6e4);
     if (!L.length) return;
-    st.dmT = Math.max(st.dmT, L[L.length - 1].time); await save();
+    const dmT0 = st.dmT; st.dmT = Math.max(st.dmT, L[L.length - 1].time); st.dmT !== dmT0 && await save();
     const txt = nw.map(txtOf).filter(Boolean);
     txt.length && await say("dm", txt.join("\n"));
   }
@@ -199,6 +203,7 @@ export async function session(c, env, deadline) {
     const like2 = (a, b) => { const A = big(a), B = big(b); if (!A.size || !B.size) return a === b; let n = 0; A.forEach((x) => B.has(x) && n++); return n / Math.min(A.size, B.size) > 0.6; };
     const said = (st.sent || []).concat(hist.filter((x) => x.who === "ta").map((x) => x.text));
     parts = parts.filter((t) => !said.some((o) => like2(t, o)));
+    parts = parts.filter((t, i) => !parts.slice(0, i).some((o) => like2(t, o))); // 同一批里两句太像也只留一句
     if (!parts.length) { sw && await sw; return true; }
     (kind === "song" || kind === "idle") && (st.lastSay = Date.now());
     st.sent = (st.sent || []).concat(parts).slice(-30);

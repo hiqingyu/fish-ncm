@@ -24215,7 +24215,7 @@ async function session(c, env, deadline) {
   const save = () => env.KV.put(sk, JSON.stringify(st)).catch(() => {
   });
   let d = (await op("status")).data || {}, info = d.roomInfo || {};
-  if (!d.inRoom) {
+  async function tryAccept() {
     const r = await op("inbox", { offset: 0, limit: 10, total: "true" });
     const cand = (r.msgs || []).map((m) => ({ t: m.lastMsgTime || 0, raw: m.lastMsg }));
     if (c.me) {
@@ -24241,9 +24241,11 @@ async function session(c, env, deadline) {
       st.lastAcc = rid2;
       log.push("accept");
       d = (await op("status")).data || {}, info = d.roomInfo || {};
-      break;
+      return true;
     }
+    return false;
   }
+  if (!d.inRoom) await tryAccept();
   if (!d.inRoom) {
     if (st.room) st.room = "";
     await dm();
@@ -24255,6 +24257,12 @@ async function session(c, env, deadline) {
       st.idleT = Date.now();
       await save();
       await say("idle", "");
+    }
+    while (Date.now() < deadline - 14e3) {
+      await sleep(8e3);
+      if (await tryAccept().catch(() => false)) break;
+      await dm().catch(() => {
+      });
     }
     return fin();
   }
@@ -24297,8 +24305,9 @@ async function session(c, env, deadline) {
     }
     const nw = L.filter((m) => m.time > st.dmT && Date.now() - m.time < 30 * 6e4);
     if (!L.length) return;
+    const dmT0 = st.dmT;
     st.dmT = Math.max(st.dmT, L[L.length - 1].time);
-    await save();
+    st.dmT !== dmT0 && await save();
     const txt = nw.map(txtOf).filter(Boolean);
     txt.length && await say("dm", txt.join("\n"));
   }
@@ -24475,6 +24484,7 @@ async function session(c, env, deadline) {
     };
     const said = (st.sent || []).concat(hist.filter((x) => x.who === "ta").map((x) => x.text));
     parts = parts.filter((t) => !said.some((o) => like2(t, o)));
+    parts = parts.filter((t, i) => !parts.slice(0, i).some((o) => like2(t, o)));
     if (!parts.length) {
       sw && await sw;
       return true;
