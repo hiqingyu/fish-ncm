@@ -56,7 +56,7 @@ export async function session(c, env, deadline) {
   her && her.nickname && st.herNick !== her.nickname && (st.herNick = her.nickname);
   await op("heartbeat", { roomId: room, songId: "0", playStatus: "playing", progress: "30000" }).catch(() => {});
   await dm(); await cmts(); await herEv().catch(() => {});
-  async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
+  async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && op("weblog", { logs: JSON.stringify([{ action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {}); /* 记进 TA 的听歌排行 */ return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
   async function dm() {
     if (!c.me || !c.ai || !c.ai.key) return;
     const txtOf = (m) => { try { const p = JSON.parse(m.msg); return typeof p.msg === "string" && !/resType/.test(m.msg) ? p.msg : ""; } catch (e) { return ""; } };

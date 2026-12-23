@@ -24034,6 +24034,8 @@ var ENDPOINTS = {
   search: ["eapi", "/api/search/get"],
   detail: ["weapi", "/api/v3/song/detail"],
   lyric: ["eapi", "/api/song/lyric"],
+  // scrobble.js：听歌记录（听歌排行）
+  weblog: ["weapi", "/api/feedback/weblog"],
   inbox: ["weapi", "/api/msg/private/users"],
   history: ["weapi", "/api/msg/private/history"],
   playlists: ["weapi", "/api/user/playlist"],
@@ -24278,6 +24280,8 @@ async function session(c, env, deadline) {
   });
   async function songName(id) {
     const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0];
+    so && op("weblog", { logs: JSON.stringify([{ action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {
+    });
     return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : "";
   }
   async function dm() {

@@ -14,6 +14,8 @@ export const ENDPOINTS = {
   search: ["eapi", "/api/search/get"],
   detail: ["weapi", "/api/v3/song/detail"],
   lyric: ["eapi", "/api/song/lyric"],
+  // scrobble.js：听歌记录（听歌排行）
+  weblog: ["weapi", "/api/feedback/weblog"],
   inbox: ["weapi", "/api/msg/private/users"],
   history: ["weapi", "/api/msg/private/history"],
   playlists: ["weapi", "/api/user/playlist"],
