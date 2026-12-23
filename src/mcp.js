@@ -6,6 +6,7 @@ const str = (d) => ({ type: "string", description: d }), num = (d) => ({ type: "
 const TOOLS = [
   { name: "memory_read", description: "读你和对方的共同记忆（小手机和网易云两边共用）。每次开始聊天先调用一次，这样你记得在网易云里发生过的事", inputSchema: S({}) },
   { name: "memory_add", description: "往共同记忆里记一件以后也该记得的事（对方的喜好、约定、重要的日子、聊到的大事），一句话，网易云那边的 TA 也会看到", inputSchema: S({ text: str("要记的一句话") }, ["text"]) },
+  { name: "get_lyrics", description: "读歌词，不给 id 就是一起听里当前在放的歌", inputSchema: S({ id: str("歌曲 id，可省") }) },
   { name: "now_playing", description: "查看小号当前是否在一起听房间、正在放什么歌、房间里有谁", inputSchema: S({}) },
   { name: "accept_invite", description: "接受最近收到的网易云「一起听」邀请（对方在网易云里邀请了这个号之后调用），进入房间", inputSchema: S({}) },
   { name: "leave_room", description: "退出当前一起听房间", inputSchema: S({}) },
@@ -63,6 +64,12 @@ async function call(name, a, env, c, mk) {
     return M.length ? M.map((x) => day(x.t) + "（" + x.by + "）" + x.text).join("\n") : "还没有共同记忆";
   }
   switch (name) {
+    case "get_lyrics": {
+      const id = await songOf(a.id); if (!id) return "没在放歌，给个歌曲 id";
+      const r = await op("lyric", { id, lv: -1, kv: -1, tv: -1 });
+      const t = String((r.lrc || {}).lyric || "").split("\n").map((x) => x.replace(/\[[^\]]*\]/g, "").trim()).filter(Boolean).join("\n");
+      return t ? t.slice(0, 3000) : "这首没有歌词（可能是纯音乐）";
+    }
     case "now_playing": {
       const i = await st(); if (!i) return "现在不在一起听房间里";
       const sid = await cur(); const so = sid ? ((await op("detail", { c: JSON.stringify([{ id: Number(sid) }]) })).songs || [])[0] : null;
