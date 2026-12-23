@@ -46,4 +46,6 @@
 - [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（MIT）：扫码登录时调用的是它的一个公开部署实例。
 - 网易云信 Web SDK（`src/NIM_Web_SDK.js`，@yxim/nim-web-sdk）：用来连接一起听房间的聊天室。
 
+各项目的版权与许可原文见 THIRD_PARTY_NOTICES.md。
+
 本项目只是个人兴趣作品，与网易云音乐官方无关。请只用自己的账号，注意平台规则和风控。
