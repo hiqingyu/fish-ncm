@@ -24211,9 +24211,15 @@ async function session(c, env, deadline) {
   let d = (await op("status")).data || {}, info = d.roomInfo || {};
   if (!d.inRoom) {
     const r = await op("inbox", { offset: 0, limit: 10, total: "true" });
-    for (const m of r.msgs || []) {
-      if (Date.now() - (m.lastMsgTime || 0) > 5 * 6e4) continue;
-      let raw = String(m.lastMsg || "");
+    const cand = (r.msgs || []).map((m) => ({ t: m.lastMsgTime || 0, raw: m.lastMsg }));
+    if (c.me) {
+      const h = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => ({}));
+      (h.msgs || []).forEach((m) => String((m.fromUser || {}).userId) === c.me && cand.push({ t: m.time || 0, raw: m.msg }));
+    }
+    cand.sort((a, b) => b.t - a.t);
+    for (const m of cand) {
+      if (Date.now() - (m.t || 0) > 5 * 6e4) continue;
+      let raw = String(m.raw || "");
       try {
         raw = decodeURIComponent(decodeURIComponent(raw));
       } catch (e) {

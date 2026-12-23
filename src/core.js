@@ -20,9 +20,13 @@ export async function session(c, env, deadline) {
   let d = (await op("status")).data || {}, info = d.roomInfo || {};
   if (!d.inRoom) {
     const r = await op("inbox", { offset: 0, limit: 10, total: "true" });
-    for (const m of r.msgs || []) {
-      if (Date.now() - (m.lastMsgTime || 0) > 5 * 6e4) continue;
-      let raw = String(m.lastMsg || ""); try { raw = decodeURIComponent(decodeURIComponent(raw)); } catch (e) { try { raw = decodeURIComponent(raw); } catch (e2) {} }
+    const cand = (r.msgs || []).map((m) => ({ t: m.lastMsgTime || 0, raw: m.lastMsg }));
+    // 邀请之后又聊了几句的话，会话最新一条就不是邀请了：再翻一下和 u 的私信记录
+    if (c.me) { const h = await op("history", { userId: c.me, limit: 20, time: 0, total: "true" }).catch(() => ({})); (h.msgs || []).forEach((m) => String((m.fromUser || {}).userId) === c.me && cand.push({ t: m.time || 0, raw: m.msg })); }
+    cand.sort((a, b) => b.t - a.t);
+    for (const m of cand) {
+      if (Date.now() - (m.t || 0) > 5 * 6e4) continue;
+      let raw = String(m.raw || ""); try { raw = decodeURIComponent(decodeURIComponent(raw)); } catch (e) { try { raw = decodeURIComponent(raw); } catch (e2) {} }
       if (!/resType"?\s*:\s*23|listen-together|listenTogether/i.test(raw)) continue;
       const rid = (raw.match(/roomId[="':\s]+([\w-]+)/) || [])[1], inv = (raw.match(/inviterId[="':\s]+(\d+)/) || [])[1];
       if (!rid || !inv || rid === st.lastAcc) continue;
