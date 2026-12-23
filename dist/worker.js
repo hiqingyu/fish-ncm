@@ -25086,17 +25086,20 @@ let PW = localStorage.getItem("fncm_pw") || "", S = {}, qrT = 0;
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); };
 const post = async (p, b) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json", "x-pw": PW }, body: JSON.stringify(b || {}) }); return r.json(); };
 const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let JS = 0;
+const wait = () => { app.innerHTML = '<div class="card"><h3>\u5BC6\u7801\u5DF2\u8BBE\u597D</h3><p class="muted">Cloudflare \u540C\u6B65\u4E2D\uFF0C\u6700\u591A\u4E00\u5206\u949F\uFF0C\u522B\u5173\u9875\u9762\u2026</p></div>'; return new Promise((r) => setTimeout(r, 4000)); };
 async function boot() {
-  const i = await post("/api/info");
-  if (!i.hasPw) return setPw();
+  const i = await post("/api/info").catch(() => ({}));
+  if (!i.hasPw) { if (JS && Date.now() - JS < 90000) { await wait(); return boot(); } return setPw(); }
   if (!PW) return login();
-  const s = await post("/api/state");
-  if (!s.ok) { PW = ""; localStorage.removeItem("fncm_pw"); return login("\u5BC6\u7801\u4E0D\u5BF9"); }
+  const s = await post("/api/state").catch(() => ({}));
+  if (!s.ok) { if (JS && Date.now() - JS < 90000) { await wait(); return boot(); } PW = ""; localStorage.removeItem("fncm_pw"); return login("\u5BC6\u7801\u4E0D\u5BF9"); }
+  JS = 0;
   S = s; main();
 }
 function setPw() {
   app.innerHTML = \`<div class="card"><h3>\u5148\u8BBE\u4E00\u4E2A\u7BA1\u7406\u5BC6\u7801</h3><p class="muted">\u4EE5\u540E\u6253\u5F00\u8FD9\u4E00\u9875\u8981\u7528\u5B83\u3002\u5FD8\u4E86\u7684\u8BDD\u53EA\u80FD\u5220\u6389\u91CD\u65B0\u90E8\u7F72\u3002</p><label>\u7BA1\u7406\u5BC6\u7801</label><input id="p" type="password"><button id="b">\u8BBE\u7F6E</button></div>\`;
-  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }); if (!r.ok) return toast(r.msg); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };
+  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }).catch(() => ({ msg: "\u7F51\u7EDC\u4E0D\u901A\uFF0C\u6362\u4E2A\u7F51\u7EDC\u6216\u5F00\u68AF\u5B50\u518D\u8BD5" })); if (!r.ok) { if (/\u5DF2\u7ECF\u8BBE\u7F6E/.test(r.msg || "")) { toast("\u5BC6\u7801\u5176\u5B9E\u5DF2\u7ECF\u8BBE\u597D\u4E86\uFF0C\u8BF7\u8F93\u5165\u5B83"); return login(); } return toast(r.msg || "\u6CA1\u6210\u529F\uFF0C\u518D\u70B9\u4E00\u6B21"); } JS = Date.now(); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };
 }
 function login(m) {
   app.innerHTML = \`<div class="card"><h3>\u8F93\u5165\u7BA1\u7406\u5BC6\u7801</h3>\${m ? \`<p class="muted">\${m}</p>\` : ""}<input id="p" type="password"><button id="b">\u8FDB\u5165</button></div>\`;

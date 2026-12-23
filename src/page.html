@@ -42,17 +42,20 @@ let PW = localStorage.getItem("fncm_pw") || "", S = {}, qrT = 0;
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); };
 const post = async (p, b) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json", "x-pw": PW }, body: JSON.stringify(b || {}) }); return r.json(); };
 const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let JS = 0;
+const wait = () => { app.innerHTML = '<div class="card"><h3>密码已设好</h3><p class="muted">Cloudflare 同步中，最多一分钟，别关页面…</p></div>'; return new Promise((r) => setTimeout(r, 4000)); };
 async function boot() {
-  const i = await post("/api/info");
-  if (!i.hasPw) return setPw();
+  const i = await post("/api/info").catch(() => ({}));
+  if (!i.hasPw) { if (JS && Date.now() - JS < 90000) { await wait(); return boot(); } return setPw(); }
   if (!PW) return login();
-  const s = await post("/api/state");
-  if (!s.ok) { PW = ""; localStorage.removeItem("fncm_pw"); return login("密码不对"); }
+  const s = await post("/api/state").catch(() => ({}));
+  if (!s.ok) { if (JS && Date.now() - JS < 90000) { await wait(); return boot(); } PW = ""; localStorage.removeItem("fncm_pw"); return login("密码不对"); }
+  JS = 0;
   S = s; main();
 }
 function setPw() {
   app.innerHTML = `<div class="card"><h3>先设一个管理密码</h3><p class="muted">以后打开这一页要用它。忘了的话只能删掉重新部署。</p><label>管理密码</label><input id="p" type="password"><button id="b">设置</button></div>`;
-  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }); if (!r.ok) return toast(r.msg); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };
+  $("#b").onclick = async () => { const pw = $("#p").value; const r = await post("/api/pw", { pw }).catch(() => ({ msg: "网络不通，换个网络或开梯子再试" })); if (!r.ok) { if (/已经设置/.test(r.msg || "")) { toast("密码其实已经设好了，请输入它"); return login(); } return toast(r.msg || "没成功，再点一次"); } JS = Date.now(); PW = pw; localStorage.setItem("fncm_pw", pw); boot(); };
 }
 function login(m) {
   app.innerHTML = `<div class="card"><h3>输入管理密码</h3>${m ? `<p class="muted">${m}</p>` : ""}<input id="p" type="password"><button id="b">进入</button></div>`;
