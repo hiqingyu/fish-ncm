@@ -173,7 +173,7 @@ async function session0(c, env, deadline) {
       nick && (v = v.replace(/@\s*(u|你|宝宝|小狗)(?![A-Za-z0-9])/g, "@" + nick + " "));
       try {
         if (k === "like" && id && (asked ? recent("like", 36e5, 20) : recent("like", 36e5, 3) && Date.now() - ((lim.like || []).slice(-1)[0] || 0) > 9e5)) await op("like", { alg: "itembased", trackId: id, like: "true", time: "3" }), lim.like.push(now), log.push("like");
-        else if (k === "comment" && id && v && recent("comment", 36e5, 3)) await op("comment", { threadId: "R_SO_4_" + id, content: v }), lim.comment.push(now), log.push("comment");
+        else if (k === "comment" && id && v && recent("comment", 864e5, 1)) await op("comment", { threadId: "R_SO_4_" + id, content: v }), lim.comment.push(now), log.push("comment");
         else if (k === "share" && id && recent("share", 864e5, 5)) { const sr = await op("share", { type: "song", msg: v, id }); st.lastEv = String((sr.event || {}).id || sr.id || ""); lim.share.push(now), log.push("share"); }
         else if (k === "del" && recent("del", 864e5, 5) && !(list.some((x) => /^share/.test(String(x))) && !recent("share", 864e5, 5)) && (asked || !(lim.del.length && now - lim.del[lim.del.length - 1] < 6e5))) {
           let ev = st.lastEv;
