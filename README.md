@@ -25,6 +25,8 @@
 - 更早部署的旧版没有这个按钮，要手动更新最后一次：Fork 的去自己仓库点 Sync fork → Update branch；一键部署的重新部署一次（或 Fork 后在 Workers → Settings → Build 改连自己的 Fork）。
 - 小号登录、人设、记忆都在 KV 里，更新不会丢。设置页一键更新只换 Worker 代码，不动你的 GitHub 仓库。
 
+- 重新部署报 `Couldn't provision KV Namespace … fish-ncm-kv already exists`：说明账号里已有上次建的存储。去 Cloudflare → 存储和数据库 → Workers KV 复制 fish-ncm-kv 的 ID，把你仓库 wrangler.jsonc 里的 `"kv_namespaces": [{ "binding": "KV" }]` 改成 `"kv_namespaces": [{ "binding": "KV", "id": "这个ID" }]`，提交后自动重建，数据还在。别删 fish-ncm-kv。
+
 ## 说明
 - 所有数据（小号登录、AI 密钥、人设）只存在你自己的 Cloudflare KV 里。
 - 每分钟由 Cron 唤醒一次，回复通常十几秒到一分钟。
