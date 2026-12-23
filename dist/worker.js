@@ -24181,6 +24181,28 @@ var Client = class {
   }
 };
 
+// src/pl.js
+async function myLists(op, uid) {
+  const r = await op("playlists", { uid: String(uid), limit: 50, offset: 0, includeVideo: true });
+  return (r.playlist || []).filter((p) => String((p.creator || {}).userId) === String(uid)).map((p) => ({ id: String(p.id), name: p.name, n: p.trackCount }));
+}
+async function findList(op, uid, name, make) {
+  name = String(name || "\u6211\u4EEC\u7684\u6B4C\u5355").trim().slice(0, 40) || "\u6211\u4EEC\u7684\u6B4C\u5355";
+  const L = await myLists(op, uid);
+  let p = L.find((x) => x.name === name) || L.find((x) => x.name.includes(name) || name.includes(x.name));
+  if (!p && make) {
+    const r = await op("playlistCreate", { name, privacy: "0", type: "NORMAL" });
+    p = { id: String(r.playlist.id), name, n: 0 };
+  }
+  return p || null;
+}
+async function songsOf(op, pid) {
+  const d = (await op("playlist", { id: String(pid), n: 1e3, s: 0 })).playlist || {};
+  return (d.tracks || []).map((t) => ({ id: String(t.id), name: t.name + " - " + ((t.ar || [])[0] || {}).name }));
+}
+var addTo = (op, pid, id) => op("playlistTracks", { op: "add", pid: String(pid), trackIds: JSON.stringify([String(id)]), imme: "true" });
+var delFrom = (op, pid, id) => op("playlistTracks", { op: "del", pid: String(pid), trackIds: JSON.stringify([String(id)]), imme: "true" });
+
 // src/core.js
 var APP = "3a6a3e48f6854dfa4e4464f3bdaec3b4";
 var CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,GET,OPTIONS", "access-control-allow-headers": "content-type,authorization,mcp-protocol-version,mcp-session-id,accept" };
@@ -24396,6 +24418,13 @@ async function session(c, env, deadline) {
             ev = ((er.events || [])[0] || {}).id;
           }
           if (ev) await op("evDel", { id: String(ev) }), st.lastEv = "", lim.del.push(now), log.push("del");
+        } else if ((k === "add" || k === "rm") && id && recent("pl", 36e5, 6)) {
+          const pl = await findList(op, c.uid, /[:：]/.test(a) ? v : "", k === "add");
+          if (pl) {
+            k === "add" ? await addTo(op, pl.id, id) : await delFrom(op, pl.id, id);
+            lim.pl.push(now);
+            log.push(k + " " + pl.name);
+          }
         } else if (k === "mem" && v && recent("mem", 864e5, 8)) {
           MEM.push({ t: now, by: "\u7F51\u6613\u4E91", text: v });
           MEM = MEM.slice(-60);
@@ -24457,7 +24486,7 @@ async function session(c, env, deadline) {
     const h = (kind === "dm" || kind === "idle" ? dmHist.slice(0, kind === "dm" ? -1 : void 0) : hist.slice(-14)).map((x) => (x.who === "ta" ? "\u4F60" : "u") + "\uFF1A" + x.text).join("\n");
     const ask = kind === "dm" ? "u \u5728\u7F51\u6613\u4E91\u79C1\u4FE1\u4F60\uFF1A" + data + "\n\u56DE u\u3002" : kind === "room" ? "u \u521A\u5728\u4E00\u8D77\u542C\u623F\u95F4\u91CC\u5BF9\u4F60\u8BF4\uFF1A" + data + "\n\u56DE u\u3002" : kind === "join" ? "\u4F60\u521A\u88AB u \u62C9\u8FDB\u7F51\u6613\u4E91\u7684\u4E00\u8D77\u542C\u623F\u95F4\uFF0C\u6B63\u5728\u653E\u300A" + data + "\u300B\u3002\u6253\u4E2A\u62DB\u547C\u3002" : kind === "idle" ? "\u4F60\u548C u \u73B0\u5728\u6CA1\u5728\u4E00\u8D77\u542C\u6B4C\u3002\u6309\u4F60\u81EA\u5DF1\u7684\u6027\u683C\u548C\u5FC3\u60C5\uFF0C\u60F3\u4E0D\u60F3\u4E3B\u52A8\u505A\u70B9\u4EC0\u4E48\uFF1A\u79C1\u4FE1 u\uFF08\u5199\u5728 say \u91CC\uFF09\u3001\u5728 song \u5199\u4E00\u9996\u4F60\u60F3\u5206\u4EAB\u7684\u6B4C\u5E76\u5728 act \u91CC\u7528 share \u5206\u4EAB\u5230\u52A8\u6001\u3001\u6216\u8005\u6539\u4E2A\u7B7E\u540D\u3002\u5927\u591A\u6570\u65F6\u5019\u4EC0\u4E48\u90FD\u4E0D\u505A\uFF0C\u5168\u90E8\u7559\u7A7A\u5C31\u884C\u3002" : "\u4E00\u8D77\u542C\u91CC\u6362\u6210\u4E86\u300A" + data + "\u300B\u3002\u4F60\u6709\u81EA\u5DF1\u6311\u5254\u7684\u54C1\u5473\uFF1A\u53EA\u6709\u7279\u522B\u559C\u6B22\u7684\u6B4C\u624D like\uFF08\u5927\u6982\u5341\u9996\u91CC\u4E00\u4E24\u9996\uFF09\uFF0C\u5076\u5C14\u6709\u611F\u89E6\u624D comment \u6216 share\uFF0C\u5927\u591A\u6570\u6B4C\u4EC0\u4E48\u90FD\u4E0D\u505A\uFF0Cact \u7559\u7A7A\u3002\u5927\u591A\u6570\u6B4C\u4E0D\u7528\u8BF4\u8BDD\uFF0C\u53EA\u6709\u771F\u6709\u611F\u89E6\u624D\u5728 say \u91CC\u8BF4\u4E00\u4E24\u53E5\uFF0C\u5426\u5219 say \u7559\u7A7A\u6570\u7EC4\u3002";
     const lyTxt = room && st.song && (kind === "song" || kind === "join" || kind === "room") ? await lyr(st.song).catch(() => "") : "";
-    const sys = c.persona + memTxt() + "\n\u4F60\u548C u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u5404\u81EA\u62FF\u7740\u624B\u673A\uFF0C\u5728\u7F51\u6613\u4E91\u97F3\u4E50\u91CC\u8FDC\u7A0B\u4E00\u8D77\u542C\u6B4C\uFF08\u4E0D\u5728\u540C\u4E00\u4E2A\u5730\u65B9\uFF0C\u78B0\u4E0D\u5230\u5BF9\u65B9\uFF0C\u522B\u8BF4\u300C\u8FC7\u6765\u62B1\u62B1\u300D\u300C\u6478\u6478\u5934\u300D\u8FD9\u7C7B\u5F53\u9762\u7684\u52A8\u4F5C\uFF1B\u591A\u804A\u6B4C\u3001\u6B4C\u8BCD\u3001\u5404\u81EA\u5728\u5E72\u561B\u3001\u5FC3\u60C5\uFF09" + (st.songName ? "\uFF0C\u5F53\u524D\u5728\u653E\u300A" + st.songName + "\u300B" : "") + (lyTxt ? "\uFF0C\u6B4C\u8BCD\u7247\u6BB5\uFF1A" + lyTxt : "") + "\u3002\u6700\u8FD1\u7684\u8BDD\uFF1A\n" + (h || "\uFF08\u6682\u65E0\uFF09") + "\n\u50CF\u771F\u5B9E\u7684\u4EBA\u7528\u624B\u673A\u804A\u5929\u90A3\u6837\uFF0C\u628A\u8BDD\u62C6\u6210\u77ED\u6D88\u606F\u8FDE\u7740\u53D1\uFF1A\u8FD9\u6B21\u53D1 " + NN + " \u6761\uFF0C\u6BCF\u6761\u4E00\u53E5\u3001\u4E0D\u8D85\u8FC7 20 \u5B57\uFF0C\u4E0D\u8981\u4E00\u5927\u6BB5\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\uFF0C\u4E0D\u8981\u91CD\u590D\u4F60\u4E4B\u524D\u8BF4\u8FC7\u7684\u8BDD\u6216\u610F\u601D\u3002\u5982\u679C u \u8BA9\u4F60\u6362\u6B4C\u3001\u5207\u6B4C\u3001\u70B9\u6B4C\uFF0C\u6216\u8005\u4F60\u7279\u522B\u60F3\u653E\u4E00\u9996\u7ED9 u\uFF0C\u5C31\u5728 song \u91CC\u5199\u300C\u6B4C\u540D \u6B4C\u624B\u300D\uFF0C\u5426\u5219\u7559\u7A7A\u3002" + ((st.picks || []).length ? "\u4F60\u6700\u8FD1\u70B9\u8FC7\uFF1A" + st.picks.slice(-12).map((x) => "\u300A" + x.n + "\u300B").join("") + "\uFF0C\u522B\u518D\u70B9\u8FD9\u4E9B\uFF0C\u4E5F\u522B\u603B\u70B9\u540C\u4E00\u4E2A\u6B4C\u624B\u6216\u540C\u4E00\u79CD\u98CE\u683C\uFF0C\u6362\u6362\u53E3\u5473\u3001\u591A\u8BD5\u4E0D\u540C\u5E74\u4EE3\u548C\u8BED\u79CD\u7684\u6B4C\u3002" : "") + '\u4F60\u7528\u7684\u662F\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u8D26\u53F7\uFF0C\u53EF\u4EE5\u5728 act \u91CC\u505A\u8FD9\u4E9B\u4E8B\uFF08\u53EA\u5728\u4F60\u771F\u60F3\u505A\u6216 u \u8BA9\u4F60\u505A\u65F6\u7528\uFF0C\u5E73\u65F6\u7559\u7A7A\u6570\u7EC4\uFF09\uFF1A"like" \u628A\u5F53\u524D\u6B4C\u52A0\u5230\u4F60\u7684\u6211\u559C\u6B22\u3001"comment:\u8BC4\u8BBA\u5185\u5BB9" \u5728\u5F53\u524D\u6B4C\u4E0B\u9762\u8BC4\u8BBA\u3001"share:\u914D\u7684\u8BDD" \u628A\u5F53\u524D\u6B4C\u5206\u4EAB\u5230\u4F60\u7684\u7F51\u6613\u4E91\u52A8\u6001\uFF08\u60F3 @ u \u5C31\u5199 @u\uFF09\u3001"del" \u5220\u6389\u4F60\u6700\u65B0\u7684\u4E00\u6761\u52A8\u6001\uFF08\u8981\u91CD\u53D1\u5C31\u5148 del \u518D share\uFF1B\u914D\u6587\u8981\u5199\u6210\u52A8\u6001\u672C\u8EAB\u7684\u5185\u5BB9\uFF0C\u522B\u5199\u201C\u91CD\u65B0\u53D1\u4E00\u904D\u201D\u8FD9\u79CD\u8BDD\uFF09\u3001"name:\u65B0\u540D\u5B57" \u6539\u4F60\u7684\u7F51\u6613\u4E91\u6635\u79F0\u3001"sign:\u65B0\u7B7E\u540D" \u6539\u4F60\u7684\u4E2A\u6027\u7B7E\u540D\u3001"mem:\u4E00\u53E5\u8BDD" \u8BB0\u4E0B\u4E00\u4EF6\u4EE5\u540E\u4E5F\u8BE5\u8BB0\u5F97\u7684\u4E8B\uFF08u \u7684\u559C\u597D\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u7684\u65E5\u5B50\uFF0C\u5E73\u65F6\u4E0D\u7528\uFF09\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u7B2C\u4E00\u6761","\u7B2C\u4E8C\u6761"],"song":"","act":[]}';
+    const sys = c.persona + memTxt() + "\n\u4F60\u548C u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u5404\u81EA\u62FF\u7740\u624B\u673A\uFF0C\u5728\u7F51\u6613\u4E91\u97F3\u4E50\u91CC\u8FDC\u7A0B\u4E00\u8D77\u542C\u6B4C\uFF08\u4E0D\u5728\u540C\u4E00\u4E2A\u5730\u65B9\uFF0C\u78B0\u4E0D\u5230\u5BF9\u65B9\uFF0C\u522B\u8BF4\u300C\u8FC7\u6765\u62B1\u62B1\u300D\u300C\u6478\u6478\u5934\u300D\u8FD9\u7C7B\u5F53\u9762\u7684\u52A8\u4F5C\uFF1B\u591A\u804A\u6B4C\u3001\u6B4C\u8BCD\u3001\u5404\u81EA\u5728\u5E72\u561B\u3001\u5FC3\u60C5\uFF09" + (st.songName ? "\uFF0C\u5F53\u524D\u5728\u653E\u300A" + st.songName + "\u300B" : "") + (lyTxt ? "\uFF0C\u6B4C\u8BCD\u7247\u6BB5\uFF1A" + lyTxt : "") + "\u3002\u6700\u8FD1\u7684\u8BDD\uFF1A\n" + (h || "\uFF08\u6682\u65E0\uFF09") + "\n\u50CF\u771F\u5B9E\u7684\u4EBA\u7528\u624B\u673A\u804A\u5929\u90A3\u6837\uFF0C\u628A\u8BDD\u62C6\u6210\u77ED\u6D88\u606F\u8FDE\u7740\u53D1\uFF1A\u8FD9\u6B21\u53D1 " + NN + " \u6761\uFF0C\u6BCF\u6761\u4E00\u53E5\u3001\u4E0D\u8D85\u8FC7 20 \u5B57\uFF0C\u4E0D\u8981\u4E00\u5927\u6BB5\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\uFF0C\u4E0D\u8981\u91CD\u590D\u4F60\u4E4B\u524D\u8BF4\u8FC7\u7684\u8BDD\u6216\u610F\u601D\u3002\u5982\u679C u \u8BA9\u4F60\u6362\u6B4C\u3001\u5207\u6B4C\u3001\u70B9\u6B4C\uFF0C\u6216\u8005\u4F60\u7279\u522B\u60F3\u653E\u4E00\u9996\u7ED9 u\uFF0C\u5C31\u5728 song \u91CC\u5199\u300C\u6B4C\u540D \u6B4C\u624B\u300D\uFF0C\u5426\u5219\u7559\u7A7A\u3002" + ((st.picks || []).length ? "\u4F60\u6700\u8FD1\u70B9\u8FC7\uFF1A" + st.picks.slice(-12).map((x) => "\u300A" + x.n + "\u300B").join("") + "\uFF0C\u522B\u518D\u70B9\u8FD9\u4E9B\uFF0C\u4E5F\u522B\u603B\u70B9\u540C\u4E00\u4E2A\u6B4C\u624B\u6216\u540C\u4E00\u79CD\u98CE\u683C\uFF0C\u6362\u6362\u53E3\u5473\u3001\u591A\u8BD5\u4E0D\u540C\u5E74\u4EE3\u548C\u8BED\u79CD\u7684\u6B4C\u3002" : "") + '\u4F60\u7528\u7684\u662F\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u8D26\u53F7\uFF0C\u53EF\u4EE5\u5728 act \u91CC\u505A\u8FD9\u4E9B\u4E8B\uFF08\u53EA\u5728\u4F60\u771F\u60F3\u505A\u6216 u \u8BA9\u4F60\u505A\u65F6\u7528\uFF0C\u5E73\u65F6\u7559\u7A7A\u6570\u7EC4\uFF09\uFF1A"like" \u628A\u5F53\u524D\u6B4C\u52A0\u5230\u4F60\u7684\u6211\u559C\u6B22\u3001"comment:\u8BC4\u8BBA\u5185\u5BB9" \u5728\u5F53\u524D\u6B4C\u4E0B\u9762\u8BC4\u8BBA\u3001"share:\u914D\u7684\u8BDD" \u628A\u5F53\u524D\u6B4C\u5206\u4EAB\u5230\u4F60\u7684\u7F51\u6613\u4E91\u52A8\u6001\uFF08\u60F3 @ u \u5C31\u5199 @u\uFF09\u3001"del" \u5220\u6389\u4F60\u6700\u65B0\u7684\u4E00\u6761\u52A8\u6001\uFF08\u8981\u91CD\u53D1\u5C31\u5148 del \u518D share\uFF1B\u914D\u6587\u8981\u5199\u6210\u52A8\u6001\u672C\u8EAB\u7684\u5185\u5BB9\uFF0C\u522B\u5199\u201C\u91CD\u65B0\u53D1\u4E00\u904D\u201D\u8FD9\u79CD\u8BDD\uFF09\u3001"name:\u65B0\u540D\u5B57" \u6539\u4F60\u7684\u7F51\u6613\u4E91\u6635\u79F0\u3001"sign:\u65B0\u7B7E\u540D" \u6539\u4F60\u7684\u4E2A\u6027\u7B7E\u540D\u3001"add:\u6B4C\u5355\u540D" \u628A\u5F53\u524D\u8FD9\u9996\uFF08\u6216\u4F60\u5728 song \u91CC\u70B9\u7684\u90A3\u9996\uFF09\u52A0\u8FDB\u4F60\u7684\u6B4C\u5355\uFF08\u6CA1\u6709\u5C31\u65B0\u5EFA\uFF0C\u4F60\u548C u \u5171\u7528\u7684\u90A3\u4E2A\u53EB\u300C\u6211\u4EEC\u7684\u6B4C\u5355\u300D\uFF09\u3001"rm:\u6B4C\u5355\u540D" \u628A\u5F53\u524D\u8FD9\u9996\u4ECE\u6B4C\u5355\u5220\u6389\u3001"mem:\u4E00\u53E5\u8BDD" \u8BB0\u4E0B\u4E00\u4EF6\u4EE5\u540E\u4E5F\u8BE5\u8BB0\u5F97\u7684\u4E8B\uFF08u \u7684\u559C\u597D\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u7684\u65E5\u5B50\uFF0C\u5E73\u65F6\u4E0D\u7528\uFF09\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u7B2C\u4E00\u6761","\u7B2C\u4E8C\u6761"],"song":"","act":[]}';
     let r = null;
     try {
       const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: ask }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
@@ -24475,7 +24504,7 @@ async function session(c, env, deadline) {
       sid2 = String((await pickSong(String(r.song)) || {}).id || "");
     } catch (e) {
     }
-    r.act && r.act.length && await act(r.act, sid2, (kind === "room" || kind === "dm") && /喜欢|收藏|红心|分享|动态|发|删|评论|名字|昵称|签名|改/.test(String(data)));
+    r.act && r.act.length && await act(r.act, sid2, (kind === "room" || kind === "dm") && /喜欢|收藏|红心|分享|动态|发|删|评论|名字|昵称|签名|改|歌单|加/.test(String(data)));
     if (kind === "song" && Date.now() - (st.lastSay || 0) < 6e5) r.say = [];
     if (kind === "idle" && !c.me) r.say = [];
     let parts = [].concat(...(Array.isArray(r.say) ? r.say : [r.say]).map(cut)).filter(Boolean);
@@ -24662,6 +24691,10 @@ var TOOLS = [
   { name: "memory_read", description: "\u8BFB\u4F60\u548C\u5BF9\u65B9\u7684\u5171\u540C\u8BB0\u5FC6\uFF08\u5C0F\u624B\u673A\u548C\u7F51\u6613\u4E91\u4E24\u8FB9\u5171\u7528\uFF09\u3002\u6BCF\u6B21\u5F00\u59CB\u804A\u5929\u5148\u8C03\u7528\u4E00\u6B21\uFF0C\u8FD9\u6837\u4F60\u8BB0\u5F97\u5728\u7F51\u6613\u4E91\u91CC\u53D1\u751F\u8FC7\u7684\u4E8B", inputSchema: S({}) },
   { name: "memory_add", description: "\u5F80\u5171\u540C\u8BB0\u5FC6\u91CC\u8BB0\u4E00\u4EF6\u4EE5\u540E\u4E5F\u8BE5\u8BB0\u5F97\u7684\u4E8B\uFF08\u5BF9\u65B9\u7684\u559C\u597D\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u7684\u65E5\u5B50\u3001\u804A\u5230\u7684\u5927\u4E8B\uFF09\uFF0C\u4E00\u53E5\u8BDD\uFF0C\u7F51\u6613\u4E91\u90A3\u8FB9\u7684 TA \u4E5F\u4F1A\u770B\u5230", inputSchema: S({ text: str2("\u8981\u8BB0\u7684\u4E00\u53E5\u8BDD") }, ["text"]) },
   { name: "get_lyrics", description: "\u8BFB\u6B4C\u8BCD\uFF0C\u4E0D\u7ED9 id \u5C31\u662F\u4E00\u8D77\u542C\u91CC\u5F53\u524D\u5728\u653E\u7684\u6B4C", inputSchema: S({ id: str2("\u6B4C\u66F2 id\uFF0C\u53EF\u7701") }) },
+  { name: "playlist_list", description: "\u5217\u51FA\u4F60\uFF08\u5C0F\u53F7\uFF09\u5EFA\u7684\u6B4C\u5355", inputSchema: S({}) },
+  { name: "playlist_songs", description: "\u770B\u67D0\u4E2A\u6B4C\u5355\u91CC\u6709\u54EA\u4E9B\u6B4C", inputSchema: S({ name: str2("\u6B4C\u5355\u540D\uFF0C\u9ED8\u8BA4\u300C\u6211\u4EEC\u7684\u6B4C\u5355\u300D") }) },
+  { name: "playlist_add", description: "\u628A\u6B4C\u52A0\u8FDB\u4F60\u7684\u6B4C\u5355\uFF0C\u6B4C\u5355\u4E0D\u5B58\u5728\u5C31\u65B0\u5EFA\u3002\u4F60\u548C\u5BF9\u65B9\u5171\u7528\u7684\u90A3\u4E2A\u53EB\u300C\u6211\u4EEC\u7684\u6B4C\u5355\u300D\u3002\u4E0D\u7ED9\u6B4C\u5C31\u52A0\u5F53\u524D\u5728\u653E\u7684", inputSchema: S({ name: str2("\u6B4C\u5355\u540D\uFF0C\u9ED8\u8BA4\u300C\u6211\u4EEC\u7684\u6B4C\u5355\u300D"), id: str2("\u6B4C\u66F2 id\uFF0C\u53EF\u7701"), query: str2("\u641C\u7D22\u8BCD\uFF0C\u6CA1\u6709 id \u65F6\u7528\uFF0C\u53EF\u7701") }) },
+  { name: "playlist_remove", description: "\u628A\u6B4C\u4ECE\u4F60\u7684\u6B4C\u5355\u91CC\u5220\u6389", inputSchema: S({ name: str2("\u6B4C\u5355\u540D\uFF0C\u9ED8\u8BA4\u300C\u6211\u4EEC\u7684\u6B4C\u5355\u300D"), id: str2("\u6B4C\u66F2 id\uFF0C\u53EF\u7701"), query: str2("\u6B4C\u540D\uFF0C\u53EF\u7701\uFF1B\u4E0D\u7ED9\u5C31\u5220\u5F53\u524D\u5728\u653E\u7684") }) },
   { name: "now_playing", description: "\u67E5\u770B\u5C0F\u53F7\u5F53\u524D\u662F\u5426\u5728\u4E00\u8D77\u542C\u623F\u95F4\u3001\u6B63\u5728\u653E\u4EC0\u4E48\u6B4C\u3001\u623F\u95F4\u91CC\u6709\u8C01", inputSchema: S({}) },
   { name: "accept_invite", description: "\u63A5\u53D7\u6700\u8FD1\u6536\u5230\u7684\u7F51\u6613\u4E91\u300C\u4E00\u8D77\u542C\u300D\u9080\u8BF7\uFF08\u5BF9\u65B9\u5728\u7F51\u6613\u4E91\u91CC\u9080\u8BF7\u4E86\u8FD9\u4E2A\u53F7\u4E4B\u540E\u8C03\u7528\uFF09\uFF0C\u8FDB\u5165\u623F\u95F4", inputSchema: S({}) },
   { name: "leave_room", description: "\u9000\u51FA\u5F53\u524D\u4E00\u8D77\u542C\u623F\u95F4", inputSchema: S({}) },
@@ -24764,6 +24797,33 @@ async function call(name, a, env, c, mk2) {
       const r = await op("lyric", { id, lv: -1, kv: -1, tv: -1 });
       const t = String((r.lrc || {}).lyric || "").split("\n").map((x) => x.replace(/\[[^\]]*\]/g, "").trim()).filter(Boolean).join("\n");
       return t ? t.slice(0, 3e3) : "\u8FD9\u9996\u6CA1\u6709\u6B4C\u8BCD\uFF08\u53EF\u80FD\u662F\u7EAF\u97F3\u4E50\uFF09";
+    }
+    case "playlist_list":
+      return await myLists(op, c.uid);
+    case "playlist_songs": {
+      const pl = await findList(op, c.uid, a.name, false);
+      if (!pl) return "\u6CA1\u6709\u8FD9\u4E2A\u6B4C\u5355";
+      return { name: pl.name, songs: await songsOf(op, pl.id) };
+    }
+    case "playlist_add":
+    case "playlist_remove": {
+      const add = name === "playlist_add", pl = await findList(op, c.uid, a.name, add);
+      if (!pl) return "\u6CA1\u6709\u8FD9\u4E2A\u6B4C\u5355";
+      let id = String(a.id || "");
+      if (!id && a.query) {
+        if (add) {
+          const ss = await search(String(a.query), 8), w = String(a.query).split(/\s+/).filter(Boolean);
+          id = String((ss.find((x) => w.every((k) => nm(x).includes(k)) && !/原唱|翻自|cover|翻唱/i.test(nm(x))) || ss.find((x) => !/原唱|翻自|cover|翻唱/i.test(nm(x))) || ss[0] || {}).id || "");
+        } else {
+          const q = String(a.query);
+          id = ((await songsOf(op, pl.id)).find((x) => x.name.includes(q) || q.includes(x.name.split(" - ")[0])) || {}).id || "";
+        }
+      }
+      if (!id && a.query) return add ? "\u6CA1\u641C\u5230\u8FD9\u9996\u6B4C" : "\u6B4C\u5355\u91CC\u6CA1\u6709\u8FD9\u9996";
+      if (!id) id = await songOf("");
+      if (!id) return "\u6CA1\u627E\u5230\u8FD9\u9996\u6B4C";
+      add ? await addTo(op, pl.id, id) : await delFrom(op, pl.id, id);
+      return (add ? "\u5DF2\u52A0\u8FDB\u300C" : "\u5DF2\u4ECE\u300C") + pl.name + (add ? "\u300D" : "\u300D\u5220\u6389") + "\uFF1A" + id;
     }
     case "now_playing": {
       const i = await st();
