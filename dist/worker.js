@@ -24808,6 +24808,10 @@ async function call(name, a, env, c, mk2) {
     }
     await safe("\u79C1\u4FE1\u6700\u8FD1", () => call("dm_history", { limit: 10 }, env, c, mk2));
     await safe("\u5171\u540C\u8BB0\u5FC6", () => call("memory_read", {}, env, c, mk2));
+    await safe("\u4F60\u81EA\u5DF1\u6700\u8FD1\u542C\u7684", async () => {
+      const st2 = JSON.parse(await env.KV.get("st:" + c.uid) || "{}");
+      return st2.solo && Date.now() - st2.solo.t < 108e5 ? st2.solo.name : "\uFF08\u6CA1\u6709\uFF09";
+    });
     return out;
   }
   switch (name) {

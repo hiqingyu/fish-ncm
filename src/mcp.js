@@ -75,6 +75,7 @@ async function call(name, a, env, c, mk) {
     if (out["一起听"] && typeof out["一起听"] === "object") { await safe("歌词片段", async () => String(await call("get_lyrics", {}, env, c, mk)).split("\n").slice(0, 12).join(" / ")); await safe("房间最近聊天", () => call("room_messages", { limit: 10 }, env, c, mk)); }
     await safe("私信最近", () => call("dm_history", { limit: 10 }, env, c, mk));
     await safe("共同记忆", () => call("memory_read", {}, env, c, mk));
+    await safe("你自己最近听的", async () => { const st = JSON.parse((await env.KV.get("st:" + c.uid)) || "{}"); return st.solo && Date.now() - st.solo.t < 108e5 ? st.solo.name : "（没有）"; });
     return out;
   }
   switch (name) {
