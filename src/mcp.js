@@ -4,6 +4,8 @@ const APP = "3a6a3e48f6854dfa4e4464f3bdaec3b4";
 const S = (props, req) => ({ type: "object", properties: props, required: req || [] });
 const str = (d) => ({ type: "string", description: d }), num = (d) => ({ type: "number", description: d });
 const TOOLS = [
+  { name: "memory_read", description: "读你和对方的共同记忆（小手机和网易云两边共用）。每次开始聊天先调用一次，这样你记得在网易云里发生过的事", inputSchema: S({}) },
+  { name: "memory_add", description: "往共同记忆里记一件以后也该记得的事（对方的喜好、约定、重要的日子、聊到的大事），一句话，网易云那边的 TA 也会看到", inputSchema: S({ text: str("要记的一句话") }, ["text"]) },
   { name: "now_playing", description: "查看小号当前是否在一起听房间、正在放什么歌、房间里有谁", inputSchema: S({}) },
   { name: "accept_invite", description: "接受最近收到的网易云「一起听」邀请（对方在网易云里邀请了这个号之后调用），进入房间", inputSchema: S({}) },
   { name: "leave_room", description: "退出当前一起听房间", inputSchema: S({}) },
@@ -54,6 +56,12 @@ async function call(name, a, env, c, mk) {
   const her = async () => String(a.uid || "") || c.me || String(((((await st()) || {}).roomUsers || []).find((u) => String(u.userId) !== c.uid) || {}).userId || "");
   const songOf = async (x) => String(x || (await cur()) || "");
   const search = async (q, n) => (((await op("search", { s: q, type: 1, limit: n || 5, offset: 0 })).result || {}).songs || []);
+  if (name === "memory_read" || name === "memory_add") {
+    let M = []; try { M = JSON.parse((await env.KV.get("mem")) || "[]"); } catch (e) {}
+    if (name === "memory_add") { const t = String(a.text || "").trim().slice(0, 200); if (!t) return "内容是空的"; M.push({ t: Date.now(), by: "小手机", text: t }); M = M.slice(-60); await env.KV.put("mem", JSON.stringify(M)); return "记好了"; }
+    const day = (t) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
+    return M.length ? M.map((x) => day(x.t) + "（" + x.by + "）" + x.text).join("\n") : "还没有共同记忆";
+  }
   switch (name) {
     case "now_playing": {
       const i = await st(); if (!i) return "现在不在一起听房间里";

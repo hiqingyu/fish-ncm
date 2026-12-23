@@ -55,6 +55,12 @@ async function api(r, env, p) {
       return ids.length ? J({ ok: true, models: ids }) : J({ ok: false, msg: "没拉到模型，检查地址是不是到 /v1" });
     } catch (e) { return J({ ok: false, msg: "连不上这个地址" }); }
   }
+  if (p === "/api/mem" || p === "/api/memadd" || p === "/api/memdel") {
+    let M = []; try { M = JSON.parse((await env.KV.get("mem")) || "[]"); } catch (e) {}
+    if (p === "/api/memadd") { const t = String(b.text || "").trim().slice(0, 200); t && M.push({ t: Date.now(), by: "你", text: t }); }
+    if (p === "/api/memdel") M = M.filter((x) => x.t !== Number(b.t));
+    M = M.slice(-60); p !== "/api/mem" && await env.KV.put("mem", JSON.stringify(M)); return J({ ok: true, mem: M });
+  }
   if (p === "/api/newlink") { c.mk = rid(24); await putCfg(env, c); return J(view()); }
   if (p === "/api/logout") { delete c.cookie; delete c.did; c.on = false; await putCfg(env, c); return J(view()); }
   return J({ ok: false }, 404);

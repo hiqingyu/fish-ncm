@@ -17,6 +17,7 @@ textarea{min-height:120px;resize:vertical}
 button{border:0;background:#1f1f1f;color:#fff;border-radius:999px;padding:11px 20px;font:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;margin-top:14px;transition:transform .2s,opacity .2s}
 button:active{transform:scale(.97)}
 button.g{background:#f1f1f1;color:#555}
+.mem{margin:6px 0 4px}.mi{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;color:#333}.mi small{display:block;margin-top:3px;font-size:11px;color:#aaa;letter-spacing:.04em}.mi .x{margin-top:0;padding:6px 12px;font-size:12px}
 .mrow{display:flex;gap:8px;align-items:center}.mrow input{flex:1}.mrow button{margin-top:0;padding:10px 14px;white-space:nowrap;font-size:13px}
 select{width:100%;margin-top:8px;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;-webkit-appearance:none;appearance:none;padding-right:34px;background:#fcfcfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -77,10 +78,18 @@ function main() {
   <div class="card"><h3>三 · MCP 链接</h3>
     ${S.mcp ? `<p class="muted">填到小手机的「远程 MCP」里。它等于钥匙，别发给别人。</p><div class="link" id="ml">${esc(S.mcp)}</div><div class="row"><button id="copy">复制</button><button class="g" id="nl">换一个新链接</button></div>` : `<p class="muted">登录小号并保存后，这里会出现链接。</p>`}
   </div>
-  <div class="card"><h3>四 · 开始</h3><p class="muted">在网易云里邀请小号「一起听」，TA 会自己进房陪你聊；不在房间时私信 TA 也会回。服务器每分钟醒一次，回复一般要十几秒到一分钟。</p></div>`;
+  <div class="card"><h3>四 · 共同记忆</h3>
+    <p class="muted">小手机和网易云里的 TA 共用这一份。TA 自己会记，你也可以写；小手机要在人设里加一句「每次聊天先调用 memory_read」。</p>
+    <div id="mem" class="mem"><p class="muted">读取中…</p></div>
+    <div class="mrow"><input id="memIn" placeholder="比如：她不吃香菜"><button class="g" id="memAdd">记下</button></div>
+  </div>
+  <div class="card"><h3>五 · 开始</h3><p class="muted">在网易云里邀请小号「一起听」，TA 会自己进房陪你聊；不在房间时私信 TA 也会回。服务器每分钟醒一次，回复一般要十几秒到一分钟。</p></div>`;
   $("#on").onclick = (e) => e.currentTarget.classList.toggle("on");
   $("#save").onclick = async () => { const r = await post("/api/save", { base: $("#base").value, key: $("#key").value, model: $("#model").value, persona: $("#persona").value, me: $("#me").value, on: $("#on").classList.contains("on") }); if (!r.ok) return toast(r.msg || "没保存上"); S = r; toast("已保存"); main(); };
   $("#pull").onclick = async () => { const b = $("#pull"); b.disabled = true; b.textContent = "拉取中…"; const r = await post("/api/models", { base: $("#base").value, key: $("#key").value }).catch(() => ({})); b.disabled = false; b.textContent = "拉取模型"; if (!r.ok) return toast(r.msg || "拉取失败"); const m = $("#msel"), cur = $("#model").value; m.innerHTML = '<option value="">选一个模型（共 ' + r.models.length + ' 个）</option>' + r.models.map((x) => '<option' + (x === cur ? " selected" : "") + ' value="' + esc(x) + '">' + esc(x) + "</option>").join(""); m.classList.remove("hide"); m.onchange = () => { if (m.value) $("#model").value = m.value; }; toast("拉到 " + r.models.length + " 个模型"); };
+  const memDraw = (M) => { const by = { "小手机": "小手机", "网易云": "网易云", "你": "你" }; $("#mem").innerHTML = M.length ? M.slice().reverse().map((x) => '<div class="mi"><span>' + esc(x.text) + '<small>' + esc(by[x.by] || x.by) + " · " + new Date(x.t).toLocaleDateString("zh-CN") + '</small></span><button class="g x" data-t="' + x.t + '">删</button></div>').join("") : '<p class="muted">还没有。</p>'; $("#mem").querySelectorAll("[data-t]").forEach((b) => b.onclick = async () => { if (!confirm("删掉这条？")) return; const r = await post("/api/memdel", { t: b.dataset.t }); r.ok && memDraw(r.mem); }); };
+  post("/api/mem").then((r) => r.ok && memDraw(r.mem)).catch(() => {});
+  $("#memAdd").onclick = async () => { const v = $("#memIn").value.trim(); if (!v) return; const r = await post("/api/memadd", { text: v }); if (r.ok) { $("#memIn").value = ""; memDraw(r.mem); toast("记下了"); } };
   $("#scan").onclick = scan;
   $("#out") && ($("#out").onclick = async () => { if (!confirm("退出小号？自动回复会停。")) return; S = await post("/api/logout"); main(); });
   $("#copy") && ($("#copy").onclick = async () => { try { await navigator.clipboard.writeText(S.mcp); toast("已复制"); } catch (e) { const t = document.createRange(); t.selectNodeContents($("#ml")); getSelection().removeAllRanges(); getSelection().addRange(t); toast("长按复制"); } });

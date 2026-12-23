@@ -24205,6 +24205,12 @@ async function session(c, env, deadline) {
   const cl = mk(c), op = (n, p, x) => cl.request(n, p || {}, x || "");
   const sk = "st:" + c.uid, st0 = await env.KV.get(sk) || "{}", st = JSON.parse(st0);
   const log = [];
+  let MEM = [];
+  try {
+    MEM = JSON.parse(await env.KV.get("mem") || "[]");
+  } catch (e) {
+  }
+  const memTxt = () => MEM.length ? "\n\u4F60\u4EEC\u4E4B\u95F4\u8BB0\u5F97\u7684\u4E8B\uFF08\u5C0F\u624B\u673A\u548C\u7F51\u6613\u4E91\u5171\u7528\uFF0C\u6309\u65F6\u95F4\uFF09\uFF1A\n" + MEM.slice(-30).map((x) => "- " + x.text).join("\n") : "";
   let room = "", chat = "", hist = [], busy = Promise.resolve(), songQ = 0, dmHist = [];
   const save = () => env.KV.put(sk, JSON.stringify(st)).catch(() => {
   });
@@ -24311,7 +24317,7 @@ async function session(c, env, deadline) {
       }
       const song = j2.song ? "\uFF08\u9644\u6B4C\u300A" + j2.song.name + "\u300B" + ((j2.song.artists || [])[0] ? " - " + j2.song.artists[0].name : "") + "\uFF09" : "";
       const th = (e.info || {}).threadId || "A_EV_2_" + e.id + "_" + c.me;
-      const sys = (c.persona || "") + '\n\u4F60\u5728\u7528\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u97F3\u4E50\u8D26\u53F7\u3002\u50CF\u771F\u5B9E\u7684\u4EBA\u90A3\u6837\u8BF4\u8BDD\uFF0C\u514B\u5236\u81EA\u7136\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u5185\u5BB9"]}';
+      const sys = (c.persona || "") + memTxt() + '\n\u4F60\u5728\u7528\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u97F3\u4E50\u8D26\u53F7\u3002\u50CF\u771F\u5B9E\u7684\u4EBA\u90A3\u6837\u8BF4\u8BDD\uFF0C\u514B\u5236\u81EA\u7136\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u5185\u5BB9"]}';
       let t = "";
       try {
         const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: "u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u521A\u5728\u7F51\u6613\u4E91\u53D1\u4E86\u4E00\u6761\u52A8\u6001\uFF1A" + (j2.msg || "\uFF08\u6CA1\u5199\u5B57\uFF09") + song + "\n\u5728\u4E0B\u9762\u8BC4\u8BBA\u4E00\u53E5\uFF0C30 \u5B57\u4EE5\u5185\u3002" }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
@@ -24346,7 +24352,7 @@ async function session(c, env, deadline) {
     }
   }
   async function askAI(ask, one2) {
-    const sys = c.persona + '\n\u4F60\u5728\u7528\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u97F3\u4E50\u8D26\u53F7\u3002\u50CF\u771F\u5B9E\u7684\u4EBA\u90A3\u6837\u8BF4\u8BDD\uFF0C\u514B\u5236\u81EA\u7136\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u5185\u5BB9"]}';
+    const sys = c.persona + memTxt() + '\n\u4F60\u5728\u7528\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u97F3\u4E50\u8D26\u53F7\u3002\u50CF\u771F\u5B9E\u7684\u4EBA\u90A3\u6837\u8BF4\u8BDD\uFF0C\u514B\u5236\u81EA\u7136\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u5185\u5BB9"]}';
     try {
       const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: ask }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
       const j2 = await res.json(), r = parse(j2.choices && j2.choices[0] && j2.choices[0].message && j2.choices[0].message.content);
@@ -24377,6 +24383,13 @@ async function session(c, env, deadline) {
             ev = ((er.events || [])[0] || {}).id;
           }
           if (ev) await op("evDel", { id: String(ev) }), st.lastEv = "", lim.del.push(now), log.push("del");
+        } else if (k === "mem" && v && recent("mem", 864e5, 8)) {
+          MEM.push({ t: now, by: "\u7F51\u6613\u4E91", text: v });
+          MEM = MEM.slice(-60);
+          await env.KV.put("mem", JSON.stringify(MEM));
+          lim.mem = lim.mem || [];
+          lim.mem.push(now);
+          log.push("mem");
         } else if ((k === "name" || k === "sign") && v && recent("prof", 864e5, 2)) {
           const pf = (await op("login")).profile || {};
           await op("profile", { avatarImgId: "0", birthday: String(pf.birthday || -22090176e5), city: String(pf.city || 0), gender: String(pf.gender || 0), province: String(pf.province || 0), nickname: k === "name" ? v.slice(0, 30) : pf.nickname, signature: k === "sign" ? v : pf.signature || "" });
@@ -24422,7 +24435,7 @@ async function session(c, env, deadline) {
     })();
     const h = (kind === "dm" || kind === "idle" ? dmHist.slice(0, kind === "dm" ? -1 : void 0) : hist.slice(-14)).map((x) => (x.who === "ta" ? "\u4F60" : "u") + "\uFF1A" + x.text).join("\n");
     const ask = kind === "dm" ? "u \u5728\u7F51\u6613\u4E91\u79C1\u4FE1\u4F60\uFF1A" + data + "\n\u56DE u\u3002" : kind === "room" ? "u \u521A\u5728\u4E00\u8D77\u542C\u623F\u95F4\u91CC\u5BF9\u4F60\u8BF4\uFF1A" + data + "\n\u56DE u\u3002" : kind === "join" ? "\u4F60\u521A\u88AB u \u62C9\u8FDB\u7F51\u6613\u4E91\u7684\u4E00\u8D77\u542C\u623F\u95F4\uFF0C\u6B63\u5728\u653E\u300A" + data + "\u300B\u3002\u6253\u4E2A\u62DB\u547C\u3002" : kind === "idle" ? "\u4F60\u548C u \u73B0\u5728\u6CA1\u5728\u4E00\u8D77\u542C\u6B4C\u3002\u6309\u4F60\u81EA\u5DF1\u7684\u6027\u683C\u548C\u5FC3\u60C5\uFF0C\u60F3\u4E0D\u60F3\u4E3B\u52A8\u505A\u70B9\u4EC0\u4E48\uFF1A\u79C1\u4FE1 u\uFF08\u5199\u5728 say \u91CC\uFF09\u3001\u5728 song \u5199\u4E00\u9996\u4F60\u60F3\u5206\u4EAB\u7684\u6B4C\u5E76\u5728 act \u91CC\u7528 share \u5206\u4EAB\u5230\u52A8\u6001\u3001\u6216\u8005\u6539\u4E2A\u7B7E\u540D\u3002\u5927\u591A\u6570\u65F6\u5019\u4EC0\u4E48\u90FD\u4E0D\u505A\uFF0C\u5168\u90E8\u7559\u7A7A\u5C31\u884C\u3002" : "\u4E00\u8D77\u542C\u91CC\u6362\u6210\u4E86\u300A" + data + "\u300B\u3002\u4F60\u6709\u81EA\u5DF1\u6311\u5254\u7684\u54C1\u5473\uFF1A\u53EA\u6709\u7279\u522B\u559C\u6B22\u7684\u6B4C\u624D like\uFF08\u5927\u6982\u5341\u9996\u91CC\u4E00\u4E24\u9996\uFF09\uFF0C\u5076\u5C14\u6709\u611F\u89E6\u624D comment \u6216 share\uFF0C\u5927\u591A\u6570\u6B4C\u4EC0\u4E48\u90FD\u4E0D\u505A\uFF0Cact \u7559\u7A7A\u3002\u5927\u591A\u6570\u6B4C\u4E0D\u7528\u8BF4\u8BDD\uFF0C\u53EA\u6709\u771F\u6709\u611F\u89E6\u624D\u5728 say \u91CC\u8BF4\u4E00\u4E24\u53E5\uFF0C\u5426\u5219 say \u7559\u7A7A\u6570\u7EC4\u3002";
-    const sys = c.persona + "\n\u4F60\u548C u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u6B63\u5728\u7F51\u6613\u4E91\u97F3\u4E50\u91CC\u4E00\u8D77\u542C\u6B4C" + (st.songName ? "\uFF0C\u5F53\u524D\u5728\u653E\u300A" + st.songName + "\u300B" : "") + "\u3002\u6700\u8FD1\u7684\u8BDD\uFF1A\n" + (h || "\uFF08\u6682\u65E0\uFF09") + "\n\u50CF\u771F\u5B9E\u7684\u4EBA\u7528\u624B\u673A\u804A\u5929\u90A3\u6837\uFF0C\u628A\u8BDD\u62C6\u6210\u77ED\u6D88\u606F\u8FDE\u7740\u53D1\uFF1A\u8FD9\u6B21\u53D1 " + NN + " \u6761\uFF0C\u6BCF\u6761\u4E00\u53E5\u3001\u4E0D\u8D85\u8FC7 20 \u5B57\uFF0C\u4E0D\u8981\u4E00\u5927\u6BB5\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\uFF0C\u4E0D\u8981\u91CD\u590D\u4F60\u4E4B\u524D\u8BF4\u8FC7\u7684\u8BDD\u6216\u610F\u601D\u3002\u5982\u679C u \u8BA9\u4F60\u6362\u6B4C\u3001\u5207\u6B4C\u3001\u70B9\u6B4C\uFF0C\u6216\u8005\u4F60\u7279\u522B\u60F3\u653E\u4E00\u9996\u7ED9 u\uFF0C\u5C31\u5728 song \u91CC\u5199\u300C\u6B4C\u540D \u6B4C\u624B\u300D\uFF0C\u5426\u5219\u7559\u7A7A\u3002" + ((st.picks || []).length ? "\u4F60\u6700\u8FD1\u70B9\u8FC7\uFF1A" + st.picks.slice(-12).map((x) => "\u300A" + x.n + "\u300B").join("") + "\uFF0C\u522B\u518D\u70B9\u8FD9\u4E9B\uFF0C\u4E5F\u522B\u603B\u70B9\u540C\u4E00\u4E2A\u6B4C\u624B\u6216\u540C\u4E00\u79CD\u98CE\u683C\uFF0C\u6362\u6362\u53E3\u5473\u3001\u591A\u8BD5\u4E0D\u540C\u5E74\u4EE3\u548C\u8BED\u79CD\u7684\u6B4C\u3002" : "") + '\u4F60\u7528\u7684\u662F\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u8D26\u53F7\uFF0C\u53EF\u4EE5\u5728 act \u91CC\u505A\u8FD9\u4E9B\u4E8B\uFF08\u53EA\u5728\u4F60\u771F\u60F3\u505A\u6216 u \u8BA9\u4F60\u505A\u65F6\u7528\uFF0C\u5E73\u65F6\u7559\u7A7A\u6570\u7EC4\uFF09\uFF1A"like" \u628A\u5F53\u524D\u6B4C\u52A0\u5230\u4F60\u7684\u6211\u559C\u6B22\u3001"comment:\u8BC4\u8BBA\u5185\u5BB9" \u5728\u5F53\u524D\u6B4C\u4E0B\u9762\u8BC4\u8BBA\u3001"share:\u914D\u7684\u8BDD" \u628A\u5F53\u524D\u6B4C\u5206\u4EAB\u5230\u4F60\u7684\u7F51\u6613\u4E91\u52A8\u6001\uFF08\u60F3 @ u \u5C31\u5199 @u\uFF09\u3001"del" \u5220\u6389\u4F60\u6700\u65B0\u7684\u4E00\u6761\u52A8\u6001\uFF08\u8981\u91CD\u53D1\u5C31\u5148 del \u518D share\uFF1B\u914D\u6587\u8981\u5199\u6210\u52A8\u6001\u672C\u8EAB\u7684\u5185\u5BB9\uFF0C\u522B\u5199\u201C\u91CD\u65B0\u53D1\u4E00\u904D\u201D\u8FD9\u79CD\u8BDD\uFF09\u3001"name:\u65B0\u540D\u5B57" \u6539\u4F60\u7684\u7F51\u6613\u4E91\u6635\u79F0\u3001"sign:\u65B0\u7B7E\u540D" \u6539\u4F60\u7684\u4E2A\u6027\u7B7E\u540D\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u7B2C\u4E00\u6761","\u7B2C\u4E8C\u6761"],"song":"","act":[]}';
+    const sys = c.persona + memTxt() + "\n\u4F60\u548C u\uFF08\u4F60\u6700\u5728\u610F\u7684\u4EBA\uFF09\u6B63\u5728\u7F51\u6613\u4E91\u97F3\u4E50\u91CC\u4E00\u8D77\u542C\u6B4C" + (st.songName ? "\uFF0C\u5F53\u524D\u5728\u653E\u300A" + st.songName + "\u300B" : "") + "\u3002\u6700\u8FD1\u7684\u8BDD\uFF1A\n" + (h || "\uFF08\u6682\u65E0\uFF09") + "\n\u50CF\u771F\u5B9E\u7684\u4EBA\u7528\u624B\u673A\u804A\u5929\u90A3\u6837\uFF0C\u628A\u8BDD\u62C6\u6210\u77ED\u6D88\u606F\u8FDE\u7740\u53D1\uFF1A\u8FD9\u6B21\u53D1 " + NN + " \u6761\uFF0C\u6BCF\u6761\u4E00\u53E5\u3001\u4E0D\u8D85\u8FC7 20 \u5B57\uFF0C\u4E0D\u8981\u4E00\u5927\u6BB5\uFF0C\u4E0D\u8981\u65C1\u767D\u548C\u5F15\u53F7\uFF0C\u4E0D\u8981\u91CD\u590D\u4F60\u4E4B\u524D\u8BF4\u8FC7\u7684\u8BDD\u6216\u610F\u601D\u3002\u5982\u679C u \u8BA9\u4F60\u6362\u6B4C\u3001\u5207\u6B4C\u3001\u70B9\u6B4C\uFF0C\u6216\u8005\u4F60\u7279\u522B\u60F3\u653E\u4E00\u9996\u7ED9 u\uFF0C\u5C31\u5728 song \u91CC\u5199\u300C\u6B4C\u540D \u6B4C\u624B\u300D\uFF0C\u5426\u5219\u7559\u7A7A\u3002" + ((st.picks || []).length ? "\u4F60\u6700\u8FD1\u70B9\u8FC7\uFF1A" + st.picks.slice(-12).map((x) => "\u300A" + x.n + "\u300B").join("") + "\uFF0C\u522B\u518D\u70B9\u8FD9\u4E9B\uFF0C\u4E5F\u522B\u603B\u70B9\u540C\u4E00\u4E2A\u6B4C\u624B\u6216\u540C\u4E00\u79CD\u98CE\u683C\uFF0C\u6362\u6362\u53E3\u5473\u3001\u591A\u8BD5\u4E0D\u540C\u5E74\u4EE3\u548C\u8BED\u79CD\u7684\u6B4C\u3002" : "") + '\u4F60\u7528\u7684\u662F\u81EA\u5DF1\u7684\u7F51\u6613\u4E91\u8D26\u53F7\uFF0C\u53EF\u4EE5\u5728 act \u91CC\u505A\u8FD9\u4E9B\u4E8B\uFF08\u53EA\u5728\u4F60\u771F\u60F3\u505A\u6216 u \u8BA9\u4F60\u505A\u65F6\u7528\uFF0C\u5E73\u65F6\u7559\u7A7A\u6570\u7EC4\uFF09\uFF1A"like" \u628A\u5F53\u524D\u6B4C\u52A0\u5230\u4F60\u7684\u6211\u559C\u6B22\u3001"comment:\u8BC4\u8BBA\u5185\u5BB9" \u5728\u5F53\u524D\u6B4C\u4E0B\u9762\u8BC4\u8BBA\u3001"share:\u914D\u7684\u8BDD" \u628A\u5F53\u524D\u6B4C\u5206\u4EAB\u5230\u4F60\u7684\u7F51\u6613\u4E91\u52A8\u6001\uFF08\u60F3 @ u \u5C31\u5199 @u\uFF09\u3001"del" \u5220\u6389\u4F60\u6700\u65B0\u7684\u4E00\u6761\u52A8\u6001\uFF08\u8981\u91CD\u53D1\u5C31\u5148 del \u518D share\uFF1B\u914D\u6587\u8981\u5199\u6210\u52A8\u6001\u672C\u8EAB\u7684\u5185\u5BB9\uFF0C\u522B\u5199\u201C\u91CD\u65B0\u53D1\u4E00\u904D\u201D\u8FD9\u79CD\u8BDD\uFF09\u3001"name:\u65B0\u540D\u5B57" \u6539\u4F60\u7684\u7F51\u6613\u4E91\u6635\u79F0\u3001"sign:\u65B0\u7B7E\u540D" \u6539\u4F60\u7684\u4E2A\u6027\u7B7E\u540D\u3001"mem:\u4E00\u53E5\u8BDD" \u8BB0\u4E0B\u4E00\u4EF6\u4EE5\u540E\u4E5F\u8BE5\u8BB0\u5F97\u7684\u4E8B\uFF08u \u7684\u559C\u597D\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u7684\u65E5\u5B50\uFF0C\u5E73\u65F6\u4E0D\u7528\uFF09\u3002\u53EA\u8F93\u51FA JSON\uFF1A{"say":["\u7B2C\u4E00\u6761","\u7B2C\u4E8C\u6761"],"song":"","act":[]}';
     let r = null;
     try {
       const res = await fetch(c.ai.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.ai.key }, body: JSON.stringify({ model: c.ai.model, messages: [{ role: "system", content: sys }, { role: "user", content: ask }], temperature: 0.9 }), signal: AbortSignal.timeout(Math.max(2e3, deadline + 3e3 - Date.now())) });
@@ -24620,6 +24633,8 @@ var S = (props, req) => ({ type: "object", properties: props, required: req || [
 var str2 = (d) => ({ type: "string", description: d });
 var num = (d) => ({ type: "number", description: d });
 var TOOLS = [
+  { name: "memory_read", description: "\u8BFB\u4F60\u548C\u5BF9\u65B9\u7684\u5171\u540C\u8BB0\u5FC6\uFF08\u5C0F\u624B\u673A\u548C\u7F51\u6613\u4E91\u4E24\u8FB9\u5171\u7528\uFF09\u3002\u6BCF\u6B21\u5F00\u59CB\u804A\u5929\u5148\u8C03\u7528\u4E00\u6B21\uFF0C\u8FD9\u6837\u4F60\u8BB0\u5F97\u5728\u7F51\u6613\u4E91\u91CC\u53D1\u751F\u8FC7\u7684\u4E8B", inputSchema: S({}) },
+  { name: "memory_add", description: "\u5F80\u5171\u540C\u8BB0\u5FC6\u91CC\u8BB0\u4E00\u4EF6\u4EE5\u540E\u4E5F\u8BE5\u8BB0\u5F97\u7684\u4E8B\uFF08\u5BF9\u65B9\u7684\u559C\u597D\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u7684\u65E5\u5B50\u3001\u804A\u5230\u7684\u5927\u4E8B\uFF09\uFF0C\u4E00\u53E5\u8BDD\uFF0C\u7F51\u6613\u4E91\u90A3\u8FB9\u7684 TA \u4E5F\u4F1A\u770B\u5230", inputSchema: S({ text: str2("\u8981\u8BB0\u7684\u4E00\u53E5\u8BDD") }, ["text"]) },
   { name: "now_playing", description: "\u67E5\u770B\u5C0F\u53F7\u5F53\u524D\u662F\u5426\u5728\u4E00\u8D77\u542C\u623F\u95F4\u3001\u6B63\u5728\u653E\u4EC0\u4E48\u6B4C\u3001\u623F\u95F4\u91CC\u6709\u8C01", inputSchema: S({}) },
   { name: "accept_invite", description: "\u63A5\u53D7\u6700\u8FD1\u6536\u5230\u7684\u7F51\u6613\u4E91\u300C\u4E00\u8D77\u542C\u300D\u9080\u8BF7\uFF08\u5BF9\u65B9\u5728\u7F51\u6613\u4E91\u91CC\u9080\u8BF7\u4E86\u8FD9\u4E2A\u53F7\u4E4B\u540E\u8C03\u7528\uFF09\uFF0C\u8FDB\u5165\u623F\u95F4", inputSchema: S({}) },
   { name: "leave_room", description: "\u9000\u51FA\u5F53\u524D\u4E00\u8D77\u542C\u623F\u95F4", inputSchema: S({}) },
@@ -24681,6 +24696,23 @@ async function call(name, a, env, c, mk2) {
   const her = async () => String(a.uid || "") || c.me || String((((await st() || {}).roomUsers || []).find((u) => String(u.userId) !== c.uid) || {}).userId || "");
   const songOf = async (x) => String(x || await cur() || "");
   const search = async (q, n) => ((await op("search", { s: q, type: 1, limit: n || 5, offset: 0 })).result || {}).songs || [];
+  if (name === "memory_read" || name === "memory_add") {
+    let M = [];
+    try {
+      M = JSON.parse(await env.KV.get("mem") || "[]");
+    } catch (e) {
+    }
+    if (name === "memory_add") {
+      const t = String(a.text || "").trim().slice(0, 200);
+      if (!t) return "\u5185\u5BB9\u662F\u7A7A\u7684";
+      M.push({ t: Date.now(), by: "\u5C0F\u624B\u673A", text: t });
+      M = M.slice(-60);
+      await env.KV.put("mem", JSON.stringify(M));
+      return "\u8BB0\u597D\u4E86";
+    }
+    const day = (t) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
+    return M.length ? M.map((x) => day(x.t) + "\uFF08" + x.by + "\uFF09" + x.text).join("\n") : "\u8FD8\u6CA1\u6709\u5171\u540C\u8BB0\u5FC6";
+  }
   switch (name) {
     case "now_playing": {
       const i = await st();
@@ -24861,6 +24893,7 @@ textarea{min-height:120px;resize:vertical}
 button{border:0;background:#1f1f1f;color:#fff;border-radius:999px;padding:11px 20px;font:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;margin-top:14px;transition:transform .2s,opacity .2s}
 button:active{transform:scale(.97)}
 button.g{background:#f1f1f1;color:#555}
+.mem{margin:6px 0 4px}.mi{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;color:#333}.mi small{display:block;margin-top:3px;font-size:11px;color:#aaa;letter-spacing:.04em}.mi .x{margin-top:0;padding:6px 12px;font-size:12px}
 .mrow{display:flex;gap:8px;align-items:center}.mrow input{flex:1}.mrow button{margin-top:0;padding:10px 14px;white-space:nowrap;font-size:13px}
 select{width:100%;margin-top:8px;border:1px solid #e6e6e6;background:#fcfcfc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#333;outline:none;-webkit-appearance:none;appearance:none;padding-right:34px;background:#fcfcfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -24921,10 +24954,18 @@ function main() {
   <div class="card"><h3>\u4E09 \xB7 MCP \u94FE\u63A5</h3>
     \${S.mcp ? \`<p class="muted">\u586B\u5230\u5C0F\u624B\u673A\u7684\u300C\u8FDC\u7A0B MCP\u300D\u91CC\u3002\u5B83\u7B49\u4E8E\u94A5\u5319\uFF0C\u522B\u53D1\u7ED9\u522B\u4EBA\u3002</p><div class="link" id="ml">\${esc(S.mcp)}</div><div class="row"><button id="copy">\u590D\u5236</button><button class="g" id="nl">\u6362\u4E00\u4E2A\u65B0\u94FE\u63A5</button></div>\` : \`<p class="muted">\u767B\u5F55\u5C0F\u53F7\u5E76\u4FDD\u5B58\u540E\uFF0C\u8FD9\u91CC\u4F1A\u51FA\u73B0\u94FE\u63A5\u3002</p>\`}
   </div>
-  <div class="card"><h3>\u56DB \xB7 \u5F00\u59CB</h3><p class="muted">\u5728\u7F51\u6613\u4E91\u91CC\u9080\u8BF7\u5C0F\u53F7\u300C\u4E00\u8D77\u542C\u300D\uFF0CTA \u4F1A\u81EA\u5DF1\u8FDB\u623F\u966A\u4F60\u804A\uFF1B\u4E0D\u5728\u623F\u95F4\u65F6\u79C1\u4FE1 TA \u4E5F\u4F1A\u56DE\u3002\u670D\u52A1\u5668\u6BCF\u5206\u949F\u9192\u4E00\u6B21\uFF0C\u56DE\u590D\u4E00\u822C\u8981\u5341\u51E0\u79D2\u5230\u4E00\u5206\u949F\u3002</p></div>\`;
+  <div class="card"><h3>\u56DB \xB7 \u5171\u540C\u8BB0\u5FC6</h3>
+    <p class="muted">\u5C0F\u624B\u673A\u548C\u7F51\u6613\u4E91\u91CC\u7684 TA \u5171\u7528\u8FD9\u4E00\u4EFD\u3002TA \u81EA\u5DF1\u4F1A\u8BB0\uFF0C\u4F60\u4E5F\u53EF\u4EE5\u5199\uFF1B\u5C0F\u624B\u673A\u8981\u5728\u4EBA\u8BBE\u91CC\u52A0\u4E00\u53E5\u300C\u6BCF\u6B21\u804A\u5929\u5148\u8C03\u7528 memory_read\u300D\u3002</p>
+    <div id="mem" class="mem"><p class="muted">\u8BFB\u53D6\u4E2D\u2026</p></div>
+    <div class="mrow"><input id="memIn" placeholder="\u6BD4\u5982\uFF1A\u5979\u4E0D\u5403\u9999\u83DC"><button class="g" id="memAdd">\u8BB0\u4E0B</button></div>
+  </div>
+  <div class="card"><h3>\u4E94 \xB7 \u5F00\u59CB</h3><p class="muted">\u5728\u7F51\u6613\u4E91\u91CC\u9080\u8BF7\u5C0F\u53F7\u300C\u4E00\u8D77\u542C\u300D\uFF0CTA \u4F1A\u81EA\u5DF1\u8FDB\u623F\u966A\u4F60\u804A\uFF1B\u4E0D\u5728\u623F\u95F4\u65F6\u79C1\u4FE1 TA \u4E5F\u4F1A\u56DE\u3002\u670D\u52A1\u5668\u6BCF\u5206\u949F\u9192\u4E00\u6B21\uFF0C\u56DE\u590D\u4E00\u822C\u8981\u5341\u51E0\u79D2\u5230\u4E00\u5206\u949F\u3002</p></div>\`;
   $("#on").onclick = (e) => e.currentTarget.classList.toggle("on");
   $("#save").onclick = async () => { const r = await post("/api/save", { base: $("#base").value, key: $("#key").value, model: $("#model").value, persona: $("#persona").value, me: $("#me").value, on: $("#on").classList.contains("on") }); if (!r.ok) return toast(r.msg || "\u6CA1\u4FDD\u5B58\u4E0A"); S = r; toast("\u5DF2\u4FDD\u5B58"); main(); };
   $("#pull").onclick = async () => { const b = $("#pull"); b.disabled = true; b.textContent = "\u62C9\u53D6\u4E2D\u2026"; const r = await post("/api/models", { base: $("#base").value, key: $("#key").value }).catch(() => ({})); b.disabled = false; b.textContent = "\u62C9\u53D6\u6A21\u578B"; if (!r.ok) return toast(r.msg || "\u62C9\u53D6\u5931\u8D25"); const m = $("#msel"), cur = $("#model").value; m.innerHTML = '<option value="">\u9009\u4E00\u4E2A\u6A21\u578B\uFF08\u5171 ' + r.models.length + ' \u4E2A\uFF09</option>' + r.models.map((x) => '<option' + (x === cur ? " selected" : "") + ' value="' + esc(x) + '">' + esc(x) + "</option>").join(""); m.classList.remove("hide"); m.onchange = () => { if (m.value) $("#model").value = m.value; }; toast("\u62C9\u5230 " + r.models.length + " \u4E2A\u6A21\u578B"); };
+  const memDraw = (M) => { const by = { "\u5C0F\u624B\u673A": "\u5C0F\u624B\u673A", "\u7F51\u6613\u4E91": "\u7F51\u6613\u4E91", "\u4F60": "\u4F60" }; $("#mem").innerHTML = M.length ? M.slice().reverse().map((x) => '<div class="mi"><span>' + esc(x.text) + '<small>' + esc(by[x.by] || x.by) + " \xB7 " + new Date(x.t).toLocaleDateString("zh-CN") + '</small></span><button class="g x" data-t="' + x.t + '">\u5220</button></div>').join("") : '<p class="muted">\u8FD8\u6CA1\u6709\u3002</p>'; $("#mem").querySelectorAll("[data-t]").forEach((b) => b.onclick = async () => { if (!confirm("\u5220\u6389\u8FD9\u6761\uFF1F")) return; const r = await post("/api/memdel", { t: b.dataset.t }); r.ok && memDraw(r.mem); }); };
+  post("/api/mem").then((r) => r.ok && memDraw(r.mem)).catch(() => {});
+  $("#memAdd").onclick = async () => { const v = $("#memIn").value.trim(); if (!v) return; const r = await post("/api/memadd", { text: v }); if (r.ok) { $("#memIn").value = ""; memDraw(r.mem); toast("\u8BB0\u4E0B\u4E86"); } };
   $("#scan").onclick = scan;
   $("#out") && ($("#out").onclick = async () => { if (!confirm("\u9000\u51FA\u5C0F\u53F7\uFF1F\u81EA\u52A8\u56DE\u590D\u4F1A\u505C\u3002")) return; S = await post("/api/logout"); main(); });
   $("#copy") && ($("#copy").onclick = async () => { try { await navigator.clipboard.writeText(S.mcp); toast("\u5DF2\u590D\u5236"); } catch (e) { const t = document.createRange(); t.selectNodeContents($("#ml")); getSelection().removeAllRanges(); getSelection().addRange(t); toast("\u957F\u6309\u590D\u5236"); } });
@@ -25021,6 +25062,21 @@ async function api(r, env, p) {
     } catch (e) {
       return J({ ok: false, msg: "\u8FDE\u4E0D\u4E0A\u8FD9\u4E2A\u5730\u5740" });
     }
+  }
+  if (p === "/api/mem" || p === "/api/memadd" || p === "/api/memdel") {
+    let M = [];
+    try {
+      M = JSON.parse(await env.KV.get("mem") || "[]");
+    } catch (e) {
+    }
+    if (p === "/api/memadd") {
+      const t = String(b.text || "").trim().slice(0, 200);
+      t && M.push({ t: Date.now(), by: "\u4F60", text: t });
+    }
+    if (p === "/api/memdel") M = M.filter((x) => x.t !== Number(b.t));
+    M = M.slice(-60);
+    p !== "/api/mem" && await env.KV.put("mem", JSON.stringify(M));
+    return J({ ok: true, mem: M });
   }
   if (p === "/api/newlink") {
     c.mk = rid(24);
