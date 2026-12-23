@@ -79,7 +79,7 @@ function main() {
     ${S.mcp ? `<p class="muted">填到小手机的「远程 MCP」里。它等于钥匙，别发给别人。</p><div class="link" id="ml">${esc(S.mcp)}</div><div class="row"><button id="copy">复制</button><button class="g" id="nl">换一个新链接</button></div>` : `<p class="muted">登录小号并保存后，这里会出现链接。</p>`}
   </div>
   <div class="card"><h3>四 · 共同记忆</h3>
-    <p class="muted">小手机和网易云里的 TA 共用这一份。TA 自己会记，你也可以写；小手机要在人设里加一句「每次聊天先调用 memory_read」。</p>
+    <p class="muted">小手机和网易云里的 TA 共用这一份。TA 自己会记，你也可以写；小手机要在人设里加一句「聊天时先调用 look_netease」。</p>
     <div id="mem" class="mem"><p class="muted">读取中…</p></div>
     <div class="mrow"><input id="memIn" placeholder="比如：她不吃香菜"><button class="g" id="memAdd">记下</button></div>
   </div>
