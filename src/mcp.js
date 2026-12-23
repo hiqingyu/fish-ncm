@@ -10,9 +10,9 @@ const TOOLS = [
   { name: "memory_add", description: "往共同记忆里记一件以后也该记得的事（对方的喜好、约定、重要的日子、聊到的大事），一句话，网易云那边的 TA 也会看到", inputSchema: S({ text: str("要记的一句话") }, ["text"]) },
   { name: "get_lyrics", description: "读歌词，不给 id 就是一起听里当前在放的歌", inputSchema: S({ id: str("歌曲 id，可省") }) },
   { name: "playlist_list", description: "列出你（小号）建的歌单", inputSchema: S({}) },
-  { name: "playlist_songs", description: "看某个歌单里有哪些歌", inputSchema: S({ name: str("歌单名，默认「我们的歌单」") }) },
-  { name: "playlist_add", description: "把歌加进你的歌单，歌单不存在就新建。你和对方共用的那个叫「我们的歌单」。不给歌就加当前在放的", inputSchema: S({ name: str("歌单名，默认「我们的歌单」"), id: str("歌曲 id，可省"), query: str("搜索词，没有 id 时用，可省") }) },
-  { name: "playlist_remove", description: "把歌从你的歌单里删掉", inputSchema: S({ name: str("歌单名，默认「我们的歌单」"), id: str("歌曲 id，可省"), query: str("歌名，可省；不给就删当前在放的") }) },
+  { name: "playlist_songs", description: "看某个歌单里有哪些歌", inputSchema: S({ name: str("歌单名") }) },
+  { name: "playlist_add", description: "把歌加进你的歌单。歌单不存在就新建成你和对方都能编辑的共享歌单（名字你自己取或用对方说的），并私信发给对方。不给歌就加当前在放的", inputSchema: S({ name: str("歌单名"), id: str("歌曲 id，可省"), query: str("搜索词，没有 id 时用，可省") }, ["name"]) },
+  { name: "playlist_remove", description: "把歌从你的歌单里删掉", inputSchema: S({ name: str("歌单名"), id: str("歌曲 id，可省"), query: str("歌名，可省；不给就删当前在放的") }) },
   { name: "now_playing", description: "查看小号当前是否在一起听房间、正在放什么歌、房间里有谁", inputSchema: S({}) },
   { name: "accept_invite", description: "接受最近收到的网易云「一起听」邀请（对方在网易云里邀请了这个号之后调用），进入房间", inputSchema: S({}) },
   { name: "leave_room", description: "退出当前一起听房间", inputSchema: S({}) },
@@ -85,9 +85,9 @@ async function call(name, a, env, c, mk) {
       return t ? t.slice(0, 3000) : "这首没有歌词（可能是纯音乐）";
     }
     case "playlist_list": return await myLists(op, c.uid);
-    case "playlist_songs": { const pl = await findList(op, c.uid, a.name, false); if (!pl) return "没有这个歌单"; return { name: pl.name, songs: await songsOf(op, pl.id) }; }
+    case "playlist_songs": { if (!String(a.name || "").trim()) return await myLists(op, c.uid); const pl = await findList(op, c.uid, a.name, false); if (!pl) return "没有这个歌单"; return { name: pl.name, songs: await songsOf(op, pl.id) }; }
     case "playlist_add": case "playlist_remove": {
-      const add = name === "playlist_add", pl = await findList(op, c.uid, a.name, add); if (!pl) return "没有这个歌单";
+      const add = name === "playlist_add"; if (!String(a.name || "").trim()) return "要给歌单名"; const pl = await findList(op, c.uid, a.name, add, c.me); if (!pl) return "没有这个歌单";
       let id = String(a.id || "");
       if (!id && a.query) { if (add) { const ss = await search(String(a.query), 8), w = String(a.query).split(/\s+/).filter(Boolean); id = String(((ss.find((x) => w.every((k) => nm(x).includes(k)) && !/原唱|翻自|cover|翻唱/i.test(nm(x)))) || ss.find((x) => !/原唱|翻自|cover|翻唱/i.test(nm(x))) || ss[0] || {}).id || ""); } else { const q = String(a.query); id = ((await songsOf(op, pl.id)).find((x) => x.name.includes(q) || q.includes(x.name.split(" - ")[0])) || {}).id || ""; } }
       if (!id && a.query) return add ? "没搜到这首歌" : "歌单里没有这首";

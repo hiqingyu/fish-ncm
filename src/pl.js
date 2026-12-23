@@ -3,11 +3,16 @@ export async function myLists(op, uid) {
   const r = await op("playlists", { uid: String(uid), limit: 50, offset: 0, includeVideo: true });
   return (r.playlist || []).filter((p) => String((p.creator || {}).userId) === String(uid)).map((p) => ({ id: String(p.id), name: p.name, n: p.trackCount }));
 }
-export async function findList(op, uid, name, make) {
-  name = String(name || "我们的歌单").trim().slice(0, 40) || "我们的歌单";
+export async function findList(op, uid, name, make, me) {
+  name = String(name || "").trim().slice(0, 40);
+  if (!name) return null; // 歌单名由 TA 自己取，不给默认名
   const L = await myLists(op, uid);
   let p = L.find((x) => x.name === name) || L.find((x) => x.name.includes(name) || name.includes(x.name));
-  if (!p && make) { const r = await op("playlistCreate", { name, privacy: "0", type: "NORMAL" }); p = { id: String(r.playlist.id), name, n: 0 }; }
+  if (!p && make) {
+    // 新建成共享歌单（协作者能一起加歌删歌），并私信发给 u，u 点开就能加入
+    const r = await op("playlistCreate", { name, privacy: "0", type: "SHARED" }); p = { id: String(r.playlist.id), name, n: 0, fresh: 1 };
+    me && await op("send", { type: "playlist", id: p.id, msg: "", userIds: JSON.stringify([String(me)]) }).catch(() => {});
+  }
   return p || null;
 }
 export async function songsOf(op, pid) {

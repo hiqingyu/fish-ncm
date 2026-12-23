@@ -32,6 +32,7 @@ export const ENDPOINTS = {
   // like.js / playlist_create.js force weapi; the other playlist modules use the eapi default.
   like: ["weapi", "/api/radio/like"],
   playlistCreate: ["weapi", "/api/playlist/create"],
+  playlistDel: ["weapi", "/api/playlist/remove"],
   playlistTracks: ["eapi", "/api/playlist/manipulate/tracks"],
   playlistName: ["eapi", "/api/playlist/update/name"],
   playlistDesc: ["eapi", "/api/playlist/desc/update"],
