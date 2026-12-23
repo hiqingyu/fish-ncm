@@ -25190,7 +25190,11 @@ async function api(r, env, p) {
   if (p === "/api/pw") {
     if (pwH) return J({ ok: false, msg: "\u5DF2\u7ECF\u8BBE\u7F6E\u8FC7\u5BC6\u7801\u4E86" }, 403);
     if (String(b.pw || "").length < 4) return J({ ok: false, msg: "\u5BC6\u7801\u81F3\u5C11 4 \u4F4D" }, 400);
-    await env.KV.put("pw", await hash(b.pw));
+    try {
+      await env.KV.put("pw", await hash(b.pw));
+    } catch (e) {
+      return J({ ok: false, msg: "Cloudflare KV \u5199\u4E0D\u8FDB\u53BB\uFF08\u591A\u534A\u662F\u4ECA\u5929\u514D\u8D39\u5199\u5165\u989D\u5EA6\u7528\u5B8C\u4E86\uFF0C\u5317\u4EAC\u65F6\u95F4\u65E9\u4E0A 8 \u70B9\u91CD\u7F6E\uFF09\uFF1A" + String(e && e.message || e).slice(0, 80) }, 500);
+    }
     return J({ ok: true });
   }
   if (!pwH || await hash(r.headers.get("x-pw") || "") !== pwH) return J({ ok: false, msg: "\u5BC6\u7801\u4E0D\u5BF9" }, 401);

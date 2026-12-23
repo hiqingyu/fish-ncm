@@ -17,7 +17,7 @@ async function api(r, env, p) {
   if (p === "/api/pw") {
     if (pwH) return J({ ok: false, msg: "已经设置过密码了" }, 403);
     if (String(b.pw || "").length < 4) return J({ ok: false, msg: "密码至少 4 位" }, 400);
-    await env.KV.put("pw", await hash(b.pw)); return J({ ok: true });
+    try { await env.KV.put("pw", await hash(b.pw)); } catch (e) { return J({ ok: false, msg: "Cloudflare KV 写不进去（多半是今天免费写入额度用完了，北京时间早上 8 点重置）：" + String(e && e.message || e).slice(0, 80) }, 500); } return J({ ok: true });
   }
   if (!pwH || (await hash(r.headers.get("x-pw") || "")) !== pwH) return J({ ok: false, msg: "密码不对" }, 401);
   const c = await getCfg(env), origin = new URL(r.url).origin;
