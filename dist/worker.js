@@ -25099,6 +25099,7 @@ body{background:#fafafa;color:#2b2b2b;font:15px/1.8 -apple-system,"PingFang SC",
 .w{max-width:520px;margin:0 auto;padding:48px 22px 80px}
 .k{font-size:11px;letter-spacing:.32em;color:#9a9a9a}
 h1{font-weight:400;font-size:24px;letter-spacing:.06em;margin:10px 0 24px}
+.upd{border-color:#232428}.uh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.uh b{font-size:15px;font-weight:500}.uh small{margin-left:auto;color:#a6a8ae;font-size:11px;letter-spacing:.04em}.dot{width:7px;height:7px;border-radius:50%;background:#232428;animation:pl 1.6s ease-in-out infinite}@keyframes pl{50%{opacity:.25}}.spin{width:14px;height:14px;border-radius:50%;border:1.6px solid #d9dadd;border-top-color:#232428;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .card{background:#fff;border:1px solid #eee;border-radius:22px;padding:20px;margin:16px 0;animation:in .5s ease both}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .card h3{font-weight:500;font-size:15px;letter-spacing:.05em;margin-bottom:10px}
@@ -25206,11 +25207,50 @@ async function scan() {
   }, 2500);
 }
 boot();
+
+// \u4E00\u952E\u66F4\u65B0\uFF1A\u8BBE\u7F6E\u9875\u9876\u90E8\u63D0\u793A\u65B0\u7248\u672C\uFF1B\u7B2C\u4E00\u6B21\u8981\u5B58\u4E00\u4E2A Cloudflare \u4EE4\u724C
+let UP = null;
+async function upd() {
+  if (!UP) UP = await post("/api/upinfo").catch(() => ({}));
+  if (!UP.ok || !$("#acc")) return;
+  const nw = UP.latest && UP.latest > UP.ver;
+  const card = document.createElement("div"); card.className = "card"; card.id = "upc";
+  card.innerHTML = '<h3>\u516D \xB7 \u66F4\u65B0</h3><p class="muted">\u5F53\u524D\u7248\u672C ' + esc(UP.ver) + (UP.latest ? (nw ? " \xB7 \u6700\u65B0 " + esc(UP.latest) : " \xB7 \u5DF2\u662F\u6700\u65B0") : "") + "</p>" + (UP.hasTok ? '<p class="muted">\u4EE4\u724C\u5DF2\u4FDD\u5B58' + (UP.name ? "\uFF08Worker\uFF1A" + esc(UP.name) + "\uFF09" : "") + '\u3002<a href="#" id="uchg" style="color:#555">\u6362\u4E00\u4E2A</a></p><div id="utk" class="hide">' : '<div id="utk">') + '<p class="muted">\u7B2C\u4E00\u6B21\u7528\u8981\u4E00\u4E2A Cloudflare \u4EE4\u724C\uFF0C\u4E4B\u540E\u6709\u65B0\u7248\u672C\u70B9\u4E00\u4E0B\u5C31\u66F4\u65B0\uFF0C\u5C0F\u53F7\u3001\u4EBA\u8BBE\u3001\u8BB0\u5FC6\u90FD\u4E0D\u52A8\u3002</p><label>Cloudflare \u4EE4\u724C</label><input id="utok" type="password" placeholder="\u7C98\u8D34\u4EE4\u724C"><label class="hide" id="unl">Worker \u540D\u5B57</label><input id="uname" class="hide" placeholder="fish-ncm"><p class="muted" style="font-size:12px;margin-top:8px">\u600E\u4E48\u62FF\uFF1ACloudflare \u53F3\u4E0A\u89D2\u5934\u50CF \u2192 \u6211\u7684\u4E2A\u4EBA\u8D44\u6599 \u2192 API \u4EE4\u724C \u2192 \u521B\u5EFA\u4EE4\u724C \u2192 \u9009\u300C\u7F16\u8F91 Cloudflare Workers\u300D\u6A21\u677F \u2192 \u4E00\u8DEF\u7EE7\u7EED \u2192 \u590D\u5236</p><div class="row"><button id="usave">\u4FDD\u5B58\u4EE4\u724C</button></div></div>' + (UP.hasTok ? '<div class="row"><button id="ugo"' + (nw ? "" : ' class="g"') + ">" + (nw ? "\u4E00\u952E\u66F4\u65B0" : "\u91CD\u65B0\u5B89\u88C5\u6700\u65B0\u7248") + "</button></div>" : "");
+  app.appendChild(card);
+  if (nw && UP.hasTok) { const b = document.createElement("div"); b.className = "card upd"; b.innerHTML = '<div class="uh"><span class="dot"></span><b>\u6709\u65B0\u7248\u672C</b><small>' + esc(UP.latest) + '</small></div><p class="muted">' + esc(UP.note || "") + '</p><div class="row"><button id="ugo2">\u4E00\u952E\u66F4\u65B0</button><button class="g" id="ulater">\u7A0D\u540E</button></div>'; app.insertBefore(b, app.firstChild); $("#ulater").onclick = () => b.remove(); $("#ugo2").onclick = go; }
+  else if (nw) { const b = document.createElement("div"); b.className = "card upd"; b.innerHTML = '<div class="uh"><span class="dot"></span><b>\u6709\u65B0\u7248\u672C</b><small>' + esc(UP.latest) + '</small></div><p class="muted">' + esc(UP.note || "") + '</p><p class="muted">\u5728\u6700\u4E0B\u9762\u300C\u516D \xB7 \u66F4\u65B0\u300D\u5B58\u4E00\u6B21\u4EE4\u724C\uFF0C\u5C31\u80FD\u4E00\u952E\u66F4\u65B0\u3002</p>'; app.insertBefore(b, app.firstChild); }
+  $("#uchg") && ($("#uchg").onclick = (e) => { e.preventDefault(); $("#utk").classList.remove("hide"); });
+  $("#usave") && ($("#usave").onclick = async () => { const bt = $("#usave"); bt.disabled = true; bt.textContent = "\u9A8C\u8BC1\u4E2D\u2026"; const r = await post("/api/uptok", { tok: $("#utok").value, name: $("#uname").value }).catch(() => ({ msg: "\u7F51\u7EDC\u4E0D\u901A\uFF0C\u6362\u4E2A\u7F51\u7EDC\u518D\u8BD5" })); bt.disabled = false; bt.textContent = "\u4FDD\u5B58\u4EE4\u724C"; if (!r.ok) { if (r.needName) { $("#unl").classList.remove("hide"); $("#uname").classList.remove("hide"); } return toast(r.msg || "\u6CA1\u4FDD\u5B58\u4E0A"); } toast("\u4EE4\u724C\u597D\u4E86"); UP = null; main(); });
+  $("#ugo") && ($("#ugo").onclick = go);
+  async function go() {
+    if (!confirm("\u66F4\u65B0\u5230\u6700\u65B0\u7248\uFF1F\u5927\u7EA6 10 \u79D2\uFF0C\u5C0F\u53F7\u3001\u4EBA\u8BBE\u3001\u8BB0\u5FC6\u90FD\u4E0D\u52A8\u3002")) return;
+    const w = document.createElement("div"); w.className = "card upd"; w.innerHTML = '<div class="uh"><span class="spin"></span><b>\u6B63\u5728\u66F4\u65B0\u2026</b></div><p class="muted">\u5927\u7EA6 10 \u79D2\uFF0C\u522B\u5173\u9875\u9762</p>'; app.insertBefore(w, app.firstChild); scrollTo(0, 0);
+    const r = await post("/api/update").catch(() => ({ msg: "\u7F51\u7EDC\u4E0D\u901A\uFF0C\u6362\u4E2A\u7F51\u7EDC\u518D\u8BD5" }));
+    if (!r.ok) { w.remove(); return toast(r.msg || "\u66F4\u65B0\u5931\u8D25"); }
+    w.innerHTML = '<div class="uh"><b>\u66F4\u65B0\u597D\u4E86</b><small>' + esc(r.ver) + '</small></div><p class="muted">\u51E0\u79D2\u540E\u81EA\u52A8\u5237\u65B0</p>'; setTimeout(() => location.reload(), 6000);
+  }
+}
+const _main0 = main; main = function () { _main0(); upd(); };
 </script></body></html>
 `;
 
 // src/index.js
 var QR = "https://api-enhanced-orcin-eta.vercel.app";
+var VER = "2026-12-23e";
+var RAW = "https://raw.githubusercontent.com/ikey-in/fish-ncm/main/";
+var CF = "https://api.cloudflare.com/client/v4";
+var cfj = async (tok, path, init) => {
+  const r = await fetch(CF + path, { ...init || {}, headers: { authorization: "Bearer " + tok, ...(init || {}).headers || {} } });
+  return r.json().catch(() => ({ success: false, errors: [{ message: "HTTP " + r.status }] }));
+};
+var cfErr = (x) => (x && x.errors || []).map((e) => e.message).join("\uFF1B") || "Cloudflare \u6CA1\u56DE\u5E94";
+async function latest() {
+  try {
+    return await (await fetch(RAW + "version.json?t=" + Date.now(), { cf: { cacheTtl: 0 } })).json();
+  } catch (e) {
+    return {};
+  }
+}
 var qget = async (p) => (await fetch(QR + p + (p.includes("?") ? "&" : "?") + "timestamp=" + Date.now())).json();
 var hash = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("fish-ncm|" + s)))].map((v) => v.toString(16).padStart(2, "0")).join("");
 var rid = (n) => {
@@ -25256,6 +25296,43 @@ async function api(r, env, p) {
     c.mk || (c.mk = rid(24));
     await putCfg(env, c);
     return J({ ...view(), code: 803 });
+  }
+  if (p === "/api/upinfo") {
+    const up = JSON.parse(await env.KV.get("up") || "{}"), L = await latest();
+    return J({ ok: true, ver: VER, latest: L.ver || "", note: L.note || "", hasTok: !!up.tok, name: up.name || "" });
+  }
+  if (p === "/api/uptok") {
+    const tok = String(b.tok || "").trim();
+    if (!tok) return J({ ok: false, msg: "\u5148\u7C98\u8D34\u4EE4\u724C" });
+    const v = await cfj(tok, "/user/tokens/verify");
+    if (!v.success) return J({ ok: false, msg: "\u4EE4\u724C\u4E0D\u5BF9\uFF1A" + cfErr(v) });
+    const accs = (await cfj(tok, "/accounts")).result || [];
+    if (!accs.length) return J({ ok: false, msg: "\u8FD9\u4E2A\u4EE4\u724C\u770B\u4E0D\u5230\u8D26\u6237\uFF0C\u5EFA\u4EE4\u724C\u65F6\u7528\u300C\u7F16\u8F91 Cloudflare Workers\u300D\u6A21\u677F" });
+    const host = new URL(r.url).hostname, guess = [String(b.name || "").trim(), host.endsWith(".workers.dev") ? host.split(".")[0] : "", "fish-ncm"].filter(Boolean);
+    for (const a of accs) for (const n of guess) {
+      const x = await cfj(tok, "/accounts/" + a.id + "/workers/scripts/" + n + "/settings");
+      if (x.success) {
+        await env.KV.put("up", JSON.stringify({ tok, acc: a.id, name: n }));
+        return J({ ok: true, name: n });
+      }
+    }
+    return J({ ok: false, msg: "\u627E\u4E0D\u5230\u8FD9\u4E2A Worker\u3002\u5982\u679C\u4F60\u90E8\u7F72\u65F6\u6539\u8FC7\u540D\u5B57\uFF0C\u5728\u4E0B\u9762\u586B Worker \u540D\u5B57\u518D\u8BD5", needName: 1 });
+  }
+  if (p === "/api/update") {
+    const up = JSON.parse(await env.KV.get("up") || "{}");
+    if (!up.tok) return J({ ok: false, msg: "\u5148\u4FDD\u5B58\u4EE4\u724C" });
+    const L = await latest();
+    if (!L.ver) return J({ ok: false, msg: "\u8FDE\u4E0D\u4E0A GitHub\uFF0C\u8FC7\u4F1A\u513F\u518D\u8BD5" });
+    const code = await (await fetch(RAW + "dist/worker.js?t=" + Date.now(), { cf: { cacheTtl: 0 } })).text().catch(() => "");
+    if (code.length < 1e5 || !code.includes(L.ver)) return J({ ok: false, msg: "\u65B0\u7248\u672C\u6CA1\u4E0B\u8F7D\u5B8C\u6574\uFF0C\u8FC7\u4F1A\u513F\u518D\u8BD5" });
+    const base = "/accounts/" + up.acc + "/workers/scripts/" + up.name, st = await cfj(up.tok, base + "/settings");
+    if (!st.success) return J({ ok: false, msg: "\u8BFB\u4E0D\u5230 Worker \u8BBE\u7F6E\uFF1A" + cfErr(st) });
+    const kv = (st.result.bindings || []).filter((x2) => x2.type === "kv_namespace").map((x2) => ({ type: "kv_namespace", name: x2.name, namespace_id: x2.namespace_id }));
+    const fd = new FormData();
+    fd.append("metadata", new Blob([JSON.stringify({ main_module: "worker.js", compatibility_date: st.result.compatibility_date || "2025-11-01", bindings: kv, keep_bindings: ["secret_text", "plain_text"] })], { type: "application/json" }));
+    fd.append("worker.js", new Blob([code], { type: "application/javascript+module" }), "worker.js");
+    const x = await cfj(up.tok, base, { method: "PUT", body: fd });
+    return x.success ? J({ ok: true, ver: L.ver }) : J({ ok: false, msg: "\u66F4\u65B0\u5931\u8D25\uFF1A" + cfErr(x) });
   }
   if (p === "/api/save") {
     const ai = c.ai || {};
@@ -25350,6 +25427,7 @@ var index_default = {
   }
 };
 export {
+  VER,
   index_default as default
 };
 /*!

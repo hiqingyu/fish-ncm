@@ -7,6 +7,7 @@ body{background:#fafafa;color:#2b2b2b;font:15px/1.8 -apple-system,"PingFang SC",
 .w{max-width:520px;margin:0 auto;padding:48px 22px 80px}
 .k{font-size:11px;letter-spacing:.32em;color:#9a9a9a}
 h1{font-weight:400;font-size:24px;letter-spacing:.06em;margin:10px 0 24px}
+.upd{border-color:#232428}.uh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.uh b{font-size:15px;font-weight:500}.uh small{margin-left:auto;color:#a6a8ae;font-size:11px;letter-spacing:.04em}.dot{width:7px;height:7px;border-radius:50%;background:#232428;animation:pl 1.6s ease-in-out infinite}@keyframes pl{50%{opacity:.25}}.spin{width:14px;height:14px;border-radius:50%;border:1.6px solid #d9dadd;border-top-color:#232428;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .card{background:#fff;border:1px solid #eee;border-radius:22px;padding:20px;margin:16px 0;animation:in .5s ease both}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .card h3{font-weight:500;font-size:15px;letter-spacing:.05em;margin-bottom:10px}
@@ -114,4 +115,28 @@ async function scan() {
   }, 2500);
 }
 boot();
+
+// 一键更新：设置页顶部提示新版本；第一次要存一个 Cloudflare 令牌
+let UP = null;
+async function upd() {
+  if (!UP) UP = await post("/api/upinfo").catch(() => ({}));
+  if (!UP.ok || !$("#acc")) return;
+  const nw = UP.latest && UP.latest > UP.ver;
+  const card = document.createElement("div"); card.className = "card"; card.id = "upc";
+  card.innerHTML = '<h3>六 · 更新</h3><p class="muted">当前版本 ' + esc(UP.ver) + (UP.latest ? (nw ? " · 最新 " + esc(UP.latest) : " · 已是最新") : "") + "</p>" + (UP.hasTok ? '<p class="muted">令牌已保存' + (UP.name ? "（Worker：" + esc(UP.name) + "）" : "") + '。<a href="#" id="uchg" style="color:#555">换一个</a></p><div id="utk" class="hide">' : '<div id="utk">') + '<p class="muted">第一次用要一个 Cloudflare 令牌，之后有新版本点一下就更新，小号、人设、记忆都不动。</p><label>Cloudflare 令牌</label><input id="utok" type="password" placeholder="粘贴令牌"><label class="hide" id="unl">Worker 名字</label><input id="uname" class="hide" placeholder="fish-ncm"><p class="muted" style="font-size:12px;margin-top:8px">怎么拿：Cloudflare 右上角头像 → 我的个人资料 → API 令牌 → 创建令牌 → 选「编辑 Cloudflare Workers」模板 → 一路继续 → 复制</p><div class="row"><button id="usave">保存令牌</button></div></div>' + (UP.hasTok ? '<div class="row"><button id="ugo"' + (nw ? "" : ' class="g"') + ">" + (nw ? "一键更新" : "重新安装最新版") + "</button></div>" : "");
+  app.appendChild(card);
+  if (nw && UP.hasTok) { const b = document.createElement("div"); b.className = "card upd"; b.innerHTML = '<div class="uh"><span class="dot"></span><b>有新版本</b><small>' + esc(UP.latest) + '</small></div><p class="muted">' + esc(UP.note || "") + '</p><div class="row"><button id="ugo2">一键更新</button><button class="g" id="ulater">稍后</button></div>'; app.insertBefore(b, app.firstChild); $("#ulater").onclick = () => b.remove(); $("#ugo2").onclick = go; }
+  else if (nw) { const b = document.createElement("div"); b.className = "card upd"; b.innerHTML = '<div class="uh"><span class="dot"></span><b>有新版本</b><small>' + esc(UP.latest) + '</small></div><p class="muted">' + esc(UP.note || "") + '</p><p class="muted">在最下面「六 · 更新」存一次令牌，就能一键更新。</p>'; app.insertBefore(b, app.firstChild); }
+  $("#uchg") && ($("#uchg").onclick = (e) => { e.preventDefault(); $("#utk").classList.remove("hide"); });
+  $("#usave") && ($("#usave").onclick = async () => { const bt = $("#usave"); bt.disabled = true; bt.textContent = "验证中…"; const r = await post("/api/uptok", { tok: $("#utok").value, name: $("#uname").value }).catch(() => ({ msg: "网络不通，换个网络再试" })); bt.disabled = false; bt.textContent = "保存令牌"; if (!r.ok) { if (r.needName) { $("#unl").classList.remove("hide"); $("#uname").classList.remove("hide"); } return toast(r.msg || "没保存上"); } toast("令牌好了"); UP = null; main(); });
+  $("#ugo") && ($("#ugo").onclick = go);
+  async function go() {
+    if (!confirm("更新到最新版？大约 10 秒，小号、人设、记忆都不动。")) return;
+    const w = document.createElement("div"); w.className = "card upd"; w.innerHTML = '<div class="uh"><span class="spin"></span><b>正在更新…</b></div><p class="muted">大约 10 秒，别关页面</p>'; app.insertBefore(w, app.firstChild); scrollTo(0, 0);
+    const r = await post("/api/update").catch(() => ({ msg: "网络不通，换个网络再试" }));
+    if (!r.ok) { w.remove(); return toast(r.msg || "更新失败"); }
+    w.innerHTML = '<div class="uh"><b>更新好了</b><small>' + esc(r.ver) + '</small></div><p class="muted">几秒后自动刷新</p>'; setTimeout(() => location.reload(), 6000);
+  }
+}
+const _main0 = main; main = function () { _main0(); upd(); };
 </script></body></html>

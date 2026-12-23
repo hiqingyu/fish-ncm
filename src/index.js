@@ -4,6 +4,12 @@ import { mcp } from "./mcp.js";
 import PAGE from "./page.html";
 
 const QR = "https://api-enhanced-orcin-eta.vercel.app";
+export const VER = "2026-12-23e"; // 发版时和仓库根目录 version.json 一起改
+const RAW = "https://raw.githubusercontent.com/ikey-in/fish-ncm/main/";
+const CF = "https://api.cloudflare.com/client/v4";
+const cfj = async (tok, path, init) => { const r = await fetch(CF + path, { ...(init || {}), headers: { authorization: "Bearer " + tok, ...((init || {}).headers || {}) } }); return r.json().catch(() => ({ success: false, errors: [{ message: "HTTP " + r.status }] })); };
+const cfErr = (x) => ((x && x.errors) || []).map((e) => e.message).join("；") || "Cloudflare 没回应";
+async function latest() { try { return await (await fetch(RAW + "version.json?t=" + Date.now(), { cf: { cacheTtl: 0 } })).json(); } catch (e) { return {}; } }
 const qget = async (p) => (await fetch(QR + p + (p.includes("?") ? "&" : "?") + "timestamp=" + Date.now())).json();
 const hash = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("fish-ncm|" + s)))].map((v) => v.toString(16).padStart(2, "0")).join("");
 const rid = (n) => { const ab = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((v) => ab[v % ab.length]).join(""); };
@@ -36,6 +42,29 @@ async function api(r, env, p) {
     if (!pf.userId) return J({ ok: false, msg: "登录没成功，再扫一次" });
     Object.assign(c, { cookie: ck, did, uid: String(pf.userId), nick: pf.nickname || "" }); c.mk || (c.mk = rid(24));
     await putCfg(env, c); return J({ ...view(), code: 803 });
+  }
+  if (p === "/api/upinfo") { const up = JSON.parse((await env.KV.get("up")) || "{}"), L = await latest(); return J({ ok: true, ver: VER, latest: L.ver || "", note: L.note || "", hasTok: !!up.tok, name: up.name || "" }); }
+  if (p === "/api/uptok") {
+    const tok = String(b.tok || "").trim(); if (!tok) return J({ ok: false, msg: "先粘贴令牌" });
+    const v = await cfj(tok, "/user/tokens/verify"); if (!v.success) return J({ ok: false, msg: "令牌不对：" + cfErr(v) });
+    const accs = ((await cfj(tok, "/accounts")).result || []); if (!accs.length) return J({ ok: false, msg: "这个令牌看不到账户，建令牌时用「编辑 Cloudflare Workers」模板" });
+    const host = new URL(r.url).hostname, guess = [String(b.name || "").trim(), host.endsWith(".workers.dev") ? host.split(".")[0] : "", "fish-ncm"].filter(Boolean);
+    for (const a of accs) for (const n of guess) { const x = await cfj(tok, "/accounts/" + a.id + "/workers/scripts/" + n + "/settings"); if (x.success) { await env.KV.put("up", JSON.stringify({ tok, acc: a.id, name: n })); return J({ ok: true, name: n }); } }
+    return J({ ok: false, msg: "找不到这个 Worker。如果你部署时改过名字，在下面填 Worker 名字再试", needName: 1 });
+  }
+  if (p === "/api/update") {
+    const up = JSON.parse((await env.KV.get("up")) || "{}"); if (!up.tok) return J({ ok: false, msg: "先保存令牌" });
+    const L = await latest(); if (!L.ver) return J({ ok: false, msg: "连不上 GitHub，过会儿再试" });
+    const code = await (await fetch(RAW + "dist/worker.js?t=" + Date.now(), { cf: { cacheTtl: 0 } })).text().catch(() => "");
+    if (code.length < 1e5 || !code.includes(L.ver)) return J({ ok: false, msg: "新版本没下载完整，过会儿再试" });
+    const base = "/accounts/" + up.acc + "/workers/scripts/" + up.name, st = await cfj(up.tok, base + "/settings");
+    if (!st.success) return J({ ok: false, msg: "读不到 Worker 设置：" + cfErr(st) });
+    const kv = (st.result.bindings || []).filter((x) => x.type === "kv_namespace").map((x) => ({ type: "kv_namespace", name: x.name, namespace_id: x.namespace_id }));
+    const fd = new FormData();
+    fd.append("metadata", new Blob([JSON.stringify({ main_module: "worker.js", compatibility_date: st.result.compatibility_date || "2025-11-01", bindings: kv, keep_bindings: ["secret_text", "plain_text"] })], { type: "application/json" }));
+    fd.append("worker.js", new Blob([code], { type: "application/javascript+module" }), "worker.js");
+    const x = await cfj(up.tok, base, { method: "PUT", body: fd });
+    return x.success ? J({ ok: true, ver: L.ver }) : J({ ok: false, msg: "更新失败：" + cfErr(x) });
   }
   if (p === "/api/save") {
     const ai = c.ai || {};
