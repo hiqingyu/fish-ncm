@@ -4,7 +4,7 @@ import { mcp } from "./mcp.js";
 import PAGE from "./page.html";
 
 const QR = "https://api-enhanced-orcin-eta.vercel.app";
-export const VER = "2026-12-23f"; // 发版时和仓库根目录 version.json 一起改
+export const VER = "2026-12-24a"; // 发版时和仓库根目录 version.json 一起改
 const RAW = "https://raw.githubusercontent.com/ikey-in/fish-ncm/main/";
 const CF = "https://api.cloudflare.com/client/v4";
 const cfj = async (tok, path, init) => { const r = await fetch(CF + path, { ...(init || {}), headers: { authorization: "Bearer " + tok, ...((init || {}).headers || {}) } }); return r.json().catch(() => ({ success: false, errors: [{ message: "HTTP " + r.status }] })); };

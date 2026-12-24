@@ -24036,6 +24036,8 @@ var ENDPOINTS = {
   lyric: ["eapi", "/api/song/lyric"],
   // scrobble.js：听歌记录（听歌排行）
   weblog: ["weapi", "/api/feedback/weblog"],
+  // 2026 起只有 clientlog 域名 + eapi + os=osx 才真正计入「最近播放/听歌排行」（api-enhanced #167）
+  scrobble: ["osx", "/api/feedback/weblog"],
   recommend: ["weapi", "/api/v3/discovery/recommend/songs"],
   inbox: ["weapi", "/api/msg/private/users"],
   history: ["weapi", "/api/msg/private/history"],
@@ -24086,7 +24088,7 @@ function cookie(env, mode) {
       return [s.slice(0, p).trim(), s.slice(p + 1).trim()];
     })
   );
-  const profile = mode === "weapi" ? {
+  const profile = mode === "osx" ? { os: "osx", osver: "15.5", appver: "3.1.10.5100", channel: "netease" } : mode === "weapi" ? {
     os: "pc",
     osver: "Microsoft-Windows-10-Professional-build-19045-64bit",
     appver: "3.1.17.204416",
@@ -24123,12 +24125,12 @@ var Client = class {
     const [mode, base] = ENDPOINTS[op];
     const path = base + (/^\d+$/.test(suffix) ? suffix : "");
     const url = new URL(
-      `https://${mode === "eapi" ? "interface.music.163.com" : "music.163.com"}${path.replace("/api/", `/${mode}/`)}`
+      `https://${mode === "osx" ? "clientlog.music.163.com" : mode === "eapi" ? "interface.music.163.com" : "music.163.com"}${path.replace("/api/", `/${mode === "osx" ? "eapi" : mode}/`)}`
     );
-    if (!["music.163.com", "interface.music.163.com"].includes(url.hostname))
+    if (!["music.163.com", "interface.music.163.com", "clientlog.music.163.com"].includes(url.hostname))
       throw new NcmError(void 0);
     const csrf = this.env.NCM_COOKIE.match(/(?:^|;\s*)__csrf=([^;]*)/)?.[1] || "";
-    const data = mode === "eapi" ? { params: eapiEncrypt(path, payload) } : weapiEncrypt({ ...payload, csrf_token: csrf });
+    const data = mode === "eapi" || mode === "osx" ? { params: eapiEncrypt(path, payload) } : weapiEncrypt({ ...payload, csrf_token: csrf });
     let response;
     try {
       response = await this.fetcher(url, {
@@ -24142,11 +24144,11 @@ var Client = class {
           "Content-Type": "application/x-www-form-urlencoded",
           Referer: "https://music.163.com",
           ...this.env.REAL_IP ? { "X-Real-IP": this.env.REAL_IP, "X-Forwarded-For": this.env.REAL_IP } : {},
-          "User-Agent": mode === "eapi" ? "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          "User-Agent": mode === "osx" ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" : mode === "eapi" ? "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         },
         body: new URLSearchParams(data)
       });
-    } catch {
+    } catch (e) {
       throw new NcmError(void 0, "\u7F51\u6613\u4E91\u7F51\u7EDC\u8BF7\u6C42\u5931\u8D25\u6216\u8D85\u65F6");
     }
     if (!response.ok) {
@@ -24332,10 +24334,16 @@ async function session0(c, env, deadline) {
     await save();
     await songName(so.id);
   }
+  async function scrobble(id, secs) {
+    const j2 = { id: Number(id), type: "song", mainsite: "1", mainsiteWeb: "1", content: "id=" };
+    await op("scrobble", { logs: JSON.stringify([{ action: "startplay", json: j2 }]) }).catch(() => {
+    });
+    await op("scrobble", { logs: JSON.stringify([{ action: "play", json: { ...j2, download: 0, end: "playend", sourceId: "", time: Math.max(60, Math.round(secs || 240)), wifi: 0, source: "list" } }]) }).catch(() => {
+    });
+  }
   async function songName(id) {
     const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0];
-    so && await op("weblog", { logs: JSON.stringify([{ action: "startplay", json: { id: Number(id), type: "song", content: "", mainsite: "1" } }, { action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {
-    });
+    so && await scrobble(id, (so.dt || 24e4) / 1e3);
     return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : "";
   }
   async function dm() {
@@ -24566,6 +24574,7 @@ async function session0(c, env, deadline) {
     }
     await op("play", { roomId: room, commandInfo: JSON.stringify({ commandType: "GOTO", progress: 0, playStatus: "PLAY", formerSongId: String(pc2.targetSongId || pc2.formerSongId || "0"), targetSongId: id, clientSeq: (Number(pc2.clientSeq) || 0) + 1 }) });
     st.song = id, st.songName = so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name;
+    await scrobble(id, (so.dt || 24e4) / 1e3);
   }
   async function say(kind, data) {
     if (!c.ai || !c.ai.base || !c.ai.key) return;
@@ -24650,6 +24659,22 @@ async function session0(c, env, deadline) {
     if (String(pc.userId) !== c.uid) songQ = 1;
     await save();
   }
+  let pollOn = true;
+  (async () => {
+    while (pollOn && Date.now() < deadline - 6e3) {
+      await sleep(15e3);
+      if (!pollOn) break;
+      try {
+        const p2 = ((await op("room", { roomId: room })).data || {}).playCommand || {}, s2 = String(p2.targetSongId || p2.formerSongId || "");
+        if (s2 && s2 !== "0" && s2 !== st.song) {
+          st.song = s2;
+          st.songName = await songName(s2);
+          if (String(p2.userId) !== c.uid && Date.now() < deadline - 18e3 && Date.now() - (st.lastSay || 0) > 12e5 && Math.random() < 0.25) queue(() => say("song", st.songName));
+        }
+      } catch (e) {
+      }
+    }
+  })();
   const tk = (await op("imToken")).data || {}, acc = String(tk.accId || tk.uid || ""), tok = String(tk.token || "");
   await new Promise((done) => {
     let nim2, cr, q = [], qT = 0, qBack = 0, fin2 = false;
@@ -24758,6 +24783,7 @@ async function session0(c, env, deadline) {
       end();
     } });
   });
+  pollOn = false;
   return fin();
   async function fin() {
     st.run = Date.now();
@@ -25236,7 +25262,7 @@ const _main0 = main; main = function () { _main0(); upd(); };
 
 // src/index.js
 var QR = "https://api-enhanced-orcin-eta.vercel.app";
-var VER = "2026-12-23f";
+var VER = "2026-12-24a";
 var RAW = "https://raw.githubusercontent.com/ikey-in/fish-ncm/main/";
 var CF = "https://api.cloudflare.com/client/v4";
 var cfj = async (tok, path, init) => {

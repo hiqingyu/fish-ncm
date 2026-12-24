@@ -16,6 +16,8 @@ export const ENDPOINTS = {
   lyric: ["eapi", "/api/song/lyric"],
   // scrobble.js：听歌记录（听歌排行）
   weblog: ["weapi", "/api/feedback/weblog"],
+  // 2026 起只有 clientlog 域名 + eapi + os=osx 才真正计入「最近播放/听歌排行」（api-enhanced #167）
+  scrobble: ["osx", "/api/feedback/weblog"],
   recommend: ["weapi", "/api/v3/discovery/recommend/songs"],
   inbox: ["weapi", "/api/msg/private/users"],
   history: ["weapi", "/api/msg/private/history"],
@@ -118,7 +120,9 @@ function cookie(env: Env, mode: string): string {
   // util/request.js osMap (weapi -> pc, eapi -> iphone). Never mix os=pc with
   // iPhone appver/osver/channel.
   const profile =
-    mode === "weapi"
+    mode === "osx"
+      ? { os: "osx", osver: "15.5", appver: "3.1.10.5100", channel: "netease" }
+      : mode === "weapi"
       ? {
           os: "pc",
           osver: "Microsoft-Windows-10-Professional-build-19045-64bit",
@@ -170,14 +174,14 @@ export class Client {
     const [mode, base] = ENDPOINTS[op];
     const path = base + (/^\d+$/.test(suffix) ? suffix : "");
     const url = new URL(
-      `https://${mode === "eapi" ? "interface.music.163.com" : "music.163.com"}${path.replace("/api/", `/${mode}/`)}`,
+      `https://${mode === "osx" ? "clientlog.music.163.com" : mode === "eapi" ? "interface.music.163.com" : "music.163.com"}${path.replace("/api/", `/${mode === "osx" ? "eapi" : mode}/`)}`,
     );
-    if (!["music.163.com", "interface.music.163.com"].includes(url.hostname))
+    if (!["music.163.com", "interface.music.163.com", "clientlog.music.163.com"].includes(url.hostname))
       throw new NcmError(undefined);
     const csrf =
       this.env.NCM_COOKIE.match(/(?:^|;\s*)__csrf=([^;]*)/)?.[1] || "";
     const data =
-      mode === "eapi"
+      mode === "eapi" || mode === "osx"
         ? { params: eapiEncrypt(path, payload) }
         : weapiEncrypt({ ...payload, csrf_token: csrf });
     let response: Response;
@@ -194,13 +198,15 @@ export class Client {
           Referer: "https://music.163.com",
           ...((this.env as any).REAL_IP ? { "X-Real-IP": (this.env as any).REAL_IP, "X-Forwarded-For": (this.env as any).REAL_IP } : {}),
           "User-Agent":
-            mode === "eapi"
+            mode === "osx"
+              ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+              : mode === "eapi"
               ? "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)"
               : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         },
         body: new URLSearchParams(data),
       });
-    } catch {
+    } catch (e) {
       throw new NcmError(undefined, "网易云网络请求失败或超时");
     }
     if (!response.ok) {

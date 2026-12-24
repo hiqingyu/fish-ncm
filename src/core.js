@@ -74,7 +74,9 @@ async function session0(c, env, deadline) {
     st.solo = { t: Date.now(), name: so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name }; await save();
     await songName(so.id); // songName 里会上报听歌
   }
-  async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && await op("weblog", { logs: JSON.stringify([{ action: "startplay", json: { id: Number(id), type: "song", content: "", mainsite: "1" } }, { action: "play", json: { download: 0, end: "playend", id: Number(id), sourceId: "", time: Math.max(60, Math.round((so.dt || 24e4) / 1e3)), type: "song", wifi: 0, source: "list", mainsite: 1, content: "" } }]) }).catch(() => {}); /* 记进 TA 的听歌排行 */ return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
+  // 记进 TA 的「最近播放」和「听歌排行」：只有 clientlog + eapi + os=osx 才算，两条分开发；没版权的歌网易云本来就不计
+  async function scrobble(id, secs) { const j = { id: Number(id), type: "song", mainsite: "1", mainsiteWeb: "1", content: "id=" }; await op("scrobble", { logs: JSON.stringify([{ action: "startplay", json: j }]) }).catch(() => {}); await op("scrobble", { logs: JSON.stringify([{ action: "play", json: { ...j, download: 0, end: "playend", sourceId: "", time: Math.max(60, Math.round(secs || 240)), wifi: 0, source: "list" } }]) }).catch(() => {}); }
+  async function songName(id) { const so = ((await op("detail", { c: JSON.stringify([{ id: Number(id) }]) })).songs || [])[0]; so && await scrobble(id, (so.dt || 24e4) / 1e3); return so ? so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name : ""; }
   async function dm() {
     if (!c.me || !c.ai || !c.ai.key) return;
     // 私信里的卡片（歌、歌单、专辑、动态、图片、视频、通用卡片）也转成文字给 TA 看
@@ -229,6 +231,7 @@ async function session0(c, env, deadline) {
     }
     await op("play", { roomId: room, commandInfo: JSON.stringify({ commandType: "GOTO", progress: 0, playStatus: "PLAY", formerSongId: String(pc.targetSongId || pc.formerSongId || "0"), targetSongId: id, clientSeq: (Number(pc.clientSeq) || 0) + 1 }) });
     st.song = id, st.songName = so.name + " - " + ((so.ar || so.artists || [])[0] || {}).name;
+    await scrobble(id, (so.dt || 24e4) / 1e3);
   }
   async function say(kind, data) {
     if (!c.ai || !c.ai.base || !c.ai.key) return;
@@ -275,6 +278,9 @@ async function session0(c, env, deadline) {
   const sid = String(pc.targetSongId || pc.formerSongId || "");
   if (room !== st.room) { st.room = room, st.song = sid, st.songName = sid ? await songName(sid) : ""; st.greet = 1; }
   else if (sid && sid !== "0" && sid !== st.song) { st.song = sid, st.songName = await songName(sid); if (String(pc.userId) !== c.uid) songQ = 1; await save(); }
+  // 这一班里每 15 秒再看一眼在放什么：切得快的歌也记进 TA 的听歌记录
+  let pollOn = true;
+  (async () => { while (pollOn && Date.now() < deadline - 6e3) { await sleep(15e3); if (!pollOn) break; try { const p2 = ((await op("room", { roomId: room })).data || {}).playCommand || {}, s2 = String(p2.targetSongId || p2.formerSongId || ""); if (s2 && s2 !== "0" && s2 !== st.song) { st.song = s2; st.songName = await songName(s2); if (String(p2.userId) !== c.uid && Date.now() < deadline - 18e3 && Date.now() - (st.lastSay || 0) > 12e5 && Math.random() < 0.25) queue(() => say("song", st.songName)); } } catch (e) {} } })();
   // 房间聊天
   const tk = (await op("imToken")).data || {}, acc = String(tk.accId || tk.uid || ""), tok = String(tk.token || "");
   await new Promise((done) => {
@@ -322,6 +328,7 @@ async function session0(c, env, deadline) {
       } });
     }, onerror() { end(); }, ondisconnect() { end(); } });
   });
+  pollOn = false;
   return fin();
   async function fin() {
     st.run = Date.now();
